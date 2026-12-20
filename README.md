@@ -1,6 +1,6 @@
 # Las Charadas
 
-Juego de charadas en español construido con Expo SDK 54. La primera versión está enfocada en iPhone, funciona sin cuentas ni servidor y adapta las tarjetas a la región elegida.
+Juego de charadas en español construido con Expo SDK 58. La primera versión está enfocada en iPhone, funciona sin cuentas ni servidor y adapta las tarjetas a la región elegida.
 
 ## Qué incluye
 
