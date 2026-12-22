@@ -1,3 +1,4 @@
+import { deckPalette } from '../theme';
 import type { Concept, DeckDefinition, RegionCode, ResolvedDeck } from '../types';
 
 const regionalWords: Concept[] = [
@@ -128,9 +129,8 @@ const DECKS: DeckDefinition[] = [
     id: 'mix',
     title: 'De todo un poco',
     description: 'Objetos, lugares y cosas que todos conocen.',
-    emoji: '🎉',
-    color: '#EF5B3F',
-    accent: '#8D2D1D',
+    emoji: '🎲',
+    ...deckPalette.tomato,
     concepts: [
       ...concepts(
         'paraguas', 'aeropuerto', 'cepillo de dientes', 'montaña rusa', 'control remoto', 'semáforo',
@@ -145,8 +145,7 @@ const DECKS: DeckDefinition[] = [
     title: 'Con hambre',
     description: 'Comidas, antojos y palabras de tu región.',
     emoji: '🍿',
-    color: '#F1BD3D',
-    accent: '#6F4A00',
+    ...deckPalette.marigold,
     concepts: [
       ...regionalWords.filter((item) => ['popcorn', 'avocado', 'straw', 'beans', 'corn', 'peanuts', 'peach', 'cake', 'juice'].includes(item.id)),
       ...concepts('hamburguesa', 'espaguetis', 'helado', 'limonada', 'desayuno', 'microondas', 'sandía', 'sopa', 'chocolate', 'galletas', 'queso', 'cebolla', 'café', 'picante'),
@@ -157,8 +156,7 @@ const DECKS: DeckDefinition[] = [
     title: 'Puro movimiento',
     description: 'Acciones perfectas para actuar sin hablar.',
     emoji: '🕺',
-    color: '#2F7D5B',
-    accent: '#174B35',
+    ...deckPalette.jade,
     concepts: concepts(
       'bailar salsa', 'saltar la cuerda', 'lavarse el pelo', 'tocar batería', 'pasear al perro',
       'hacer una videollamada', 'quedarse dormido', 'abrir un regalo', 'tomarse una selfie',
@@ -172,8 +170,7 @@ const DECKS: DeckDefinition[] = [
     title: 'Habla como tú',
     description: 'Palabras familiares y guiños de tu país.',
     emoji: '🗣️',
-    color: '#5E65C5',
-    accent: '#30346F',
+    ...deckPalette.cobalt,
     concepts: [...regionalWords, ...regionReferences],
   },
 ];
@@ -189,6 +186,16 @@ export function getDecks(region: RegionCode): ResolvedDeck[] {
       .filter((concept) => !concept.regions || concept.regions.includes(region))
       .map((concept) => ({ id: concept.id, term: resolveTerm(concept, region) })),
   }));
+}
+
+const EXAMPLE_CONCEPTS = ['popcorn', 'avocado', 'tshirt'];
+
+/** Three everyday words that change from country to country, as that region says them. */
+export function regionExamples(region: RegionCode): string[] {
+  return EXAMPLE_CONCEPTS.map((id) => {
+    const concept = regionalWords.find((item) => item.id === id)!;
+    return resolveTerm(concept, region);
+  });
 }
 
 export function shuffleCards<T>(cards: T[]): T[] {
