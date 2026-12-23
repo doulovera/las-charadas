@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/Buttons';
+import { MimeStripes } from '../components/MimeStripes';
 import { Page, ScreenHeader } from '../components/Screen';
 import { colors, fonts, radii, spacing, typography } from '../theme';
 import type { RoundConfig } from '../types';
@@ -23,11 +24,19 @@ export function TutorialScreen({
       <ScreenHeader title="Cómo se juega" onBack={onBack} />
       <Text accessibilityRole="header" style={styles.title}>El iPhone va en tu frente</Text>
       <Text style={styles.subtitle}>
-        Con la pantalla mirando al grupo. Ellos actúan o dan pistas, y tú adivinas la palabra.
+        {deck.silent
+          ? 'Con la pantalla mirando al grupo. Ellos actúan sin hablar ni hacer sonidos, y tú adivinas la palabra en voz alta.'
+          : 'Con la pantalla mirando al grupo. Ellos actúan o dan pistas, y tú adivinas la palabra.'}
       </Text>
 
       <View accessible accessibilityLabel={`Ejemplo: un iPhone de lado mostrando la palabra ${sampleWord}`} style={styles.stage}>
         <View style={[styles.phone, { backgroundColor: deck.color }]}>
+          {deck.silent ? (
+            <>
+              <MimeStripes count={9} style={[styles.phoneStripes, { left: 0 }]} />
+              <MimeStripes count={9} style={[styles.phoneStripes, { right: 0 }]} />
+            </>
+          ) : null}
           <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.phoneWord, { color: deck.onColor }]}>{sampleWord}</Text>
         </View>
       </View>
@@ -75,8 +84,10 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    overflow: 'hidden',
   },
+  phoneStripes: { top: 0, bottom: 0, width: 14 },
   phoneWord: { fontFamily: fonts.black, fontSize: 32, lineHeight: 36, letterSpacing: -0.8 },
   gestures: { gap: spacing.lg },
   gesture: { flexDirection: 'row', alignItems: 'center' },

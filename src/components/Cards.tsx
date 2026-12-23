@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
+import { MimeStripes } from './MimeStripes';
 import { colors, fonts, radii, spacing } from '../theme';
 import type { ResolvedDeck } from '../types';
 
@@ -67,9 +68,14 @@ export function DeckCard({
   const face = (pressed: boolean) => (
     <CardStack color={deck.color} backColor={deck.back} pressed={pressed}>
       <View style={[styles.deckFace, compact && styles.deckFaceCompact]}>
+        {deck.silent ? <MimeStripes count={8} style={styles.deckStripes} /> : null}
         <View style={styles.deckTop}>
-          <CornerIndex value={count} label="tarjetas" color={deck.onColor} />
-          <Text style={[styles.deckEmoji, compact && styles.deckEmojiCompact]}>{deck.emoji}</Text>
+          <View style={deck.silent && styles.onStripes}>
+            <CornerIndex value={count} label="tarjetas" color={deck.silent ? colors.ink : deck.onColor} />
+          </View>
+          <View style={deck.silent && styles.onStripes}>
+            <Text style={[styles.deckEmoji, compact && styles.deckEmojiCompact]}>{deck.emoji}</Text>
+          </View>
         </View>
         <View style={styles.deckText}>
           <Text style={[styles.deckTitle, compact && styles.deckTitleCompact, { color: deck.onColor }]}>{deck.title}</Text>
@@ -109,6 +115,8 @@ const styles = StyleSheet.create({
   deckTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   deckEmoji: { fontSize: 44, lineHeight: 52 },
   deckEmojiCompact: { fontSize: 36, lineHeight: 44 },
+  deckStripes: { top: 0, left: 0, right: 0, height: 88 },
+  onStripes: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.sm, borderWidth: 3, borderColor: colors.ink, backgroundColor: colors.paper },
   deckText: { paddingRight: 72, marginTop: spacing.lg },
   deckTitle: { fontFamily: fonts.black, fontSize: 38, lineHeight: 40, letterSpacing: -1.3 },
   deckTitleCompact: { fontSize: 32, lineHeight: 34, letterSpacing: -1 },

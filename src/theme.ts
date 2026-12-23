@@ -30,7 +30,8 @@ export const colors = {
 export const deckPalette = {
   tomato: { color: '#E8452C', back: '#A3301C', onColor: '#FFFFFF' },
   marigold: { color: '#F7B526', back: '#B98306', onColor: '#141A33' },
-  jade: { color: '#12916A', back: '#0B5E45', onColor: '#FFFFFF' },
+  // Mime: worn with MimeStripes by the decks that are played without speaking.
+  mime: { color: '#141A33', back: '#070A18', onColor: '#FFFFFF' },
   cobalt: { color: '#3150D6', back: '#1D3392', onColor: '#FFFFFF' },
 };
 

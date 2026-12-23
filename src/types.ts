@@ -22,6 +22,8 @@ export type DeckDefinition = {
   color: string;
   back: string;
   onColor: string;
+  /** The group acts the words out and nobody may speak. */
+  silent?: boolean;
   concepts: Concept[];
 };
 
@@ -50,4 +52,25 @@ export type RoundResult = RoundConfig & {
   id: string;
   playedAt: string;
   answers: RoundAnswer[];
+};
+
+/** When each card was last shown, by card id. Shared by all decks. */
+export type SeenCards = Record<string, number>;
+
+export type GameRound = {
+  id: string;
+  playerName: string;
+  points: number;
+};
+
+export type Game = {
+  id: string;
+  startedAt: string;
+  players: string[];
+  rounds: GameRound[];
+};
+
+export type GamesState = {
+  current: Game;
+  past: Game[];
 };

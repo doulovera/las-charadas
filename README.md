@@ -6,7 +6,10 @@ Juego de charadas en español construido con Expo SDK 58. La primera versión es
 
 - Onboarding que detecta la región configurada en el iPhone y permite cambiarla.
 - Perú, México, Argentina, Colombia, Chile, Venezuela, España y español general.
+- Reparto sin repetición: primero salen las tarjetas que nadie ha visto y, cuando se acaban, las más antiguas.
+- Marcador por partida con turnos sugeridos y partidas anteriores.
 - Cuatro mazos locales con variantes como `canchita`, `palomitas`, `pochoclo`, `crispetas` o `cabritas`.
+- Mazos de solo mímica (`silent: true` en `decks.ts`) con aspecto e instrucciones propias.
 - Rondas de 30, 60 o 90 segundos.
 - Juego horizontal con calibración y gestos para correcto/pasar.
 - Botones táctiles grandes como alternativa a los sensores.
@@ -44,9 +47,10 @@ pnpm exec expo export --platform ios --output-dir dist
 ## Estructura
 
 - `App.tsx`: estado de navegación y ciclo principal.
-- `src/screens`: onboarding, inicio, preparación, tutorial, juego, resultados y ajustes.
-- `src/data/decks.ts`: mazos y variantes regionales.
-- `src/lib/storage.ts`: preferencias e historial en AsyncStorage.
+- `src/screens`: onboarding, inicio, preparación, tutorial, juego, resultados, marcador y ajustes.
+- `src/data/decks.ts`: mazos, variantes regionales y reparto de tarjetas.
+- `src/lib/game.ts`: partida, turnos y marcador.
+- `src/lib/storage.ts`: preferencias, historial, tarjetas vistas y partidas en AsyncStorage.
 - `assets/sounds`: sonidos cortos incluidos en la app.
 - `specs/plan.html`: documento de producto original.
 

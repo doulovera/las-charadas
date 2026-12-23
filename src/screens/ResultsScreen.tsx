@@ -4,8 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Buttons';
 import { CardStack, CornerIndex } from '../components/Cards';
 import { Page } from '../components/Screen';
+import { Standings } from '../components/Standings';
+import { findPlayer, getNextPlayer } from '../lib/game';
 import { colors, fonts, radii, spacing, typography } from '../theme';
-import type { RoundResult } from '../types';
+import type { Game, RoundResult } from '../types';
 
 function verdict(correct: number) {
   if (correct >= 8) return '¡Imparables!';
@@ -16,22 +18,25 @@ function verdict(correct: number) {
 
 export function ResultsScreen({
   result,
+  game,
   onPlayAgain,
   onHome,
 }: {
   result: RoundResult;
+  game: Game;
   onPlayAgain: () => void;
   onHome: () => void;
 }) {
   const { deck } = result;
   const correct = result.answers.filter((answer) => answer.status === 'correct').length;
+  const nextPlayer = getNextPlayer(game);
   const passed = result.answers.length - correct;
 
   return (
     <Page
       bottom={
         <>
-          <Button onPress={onPlayAgain}>Jugar otra ronda</Button>
+          <Button onPress={onPlayAgain}>{nextPlayer ? `Sigue: ${nextPlayer}` : 'Jugar otra ronda'}</Button>
           <Button variant="ghost" onPress={onHome}>Volver a los mazos</Button>
         </>
       }
@@ -54,6 +59,13 @@ export function ResultsScreen({
           <CornerIndex flipped value={correct} label="aciertos" color={deck.onColor} />
         </View>
       </CardStack>
+
+      {game.rounds.length ? (
+        <>
+          <Text accessibilityRole="header" style={styles.reviewTitle}>Marcador</Text>
+          <Standings game={game} highlight={findPlayer(game, result.playerName)} />
+        </>
+      ) : null}
 
       <Text accessibilityRole="header" style={styles.reviewTitle}>Las tarjetas</Text>
       {result.answers.length ? (

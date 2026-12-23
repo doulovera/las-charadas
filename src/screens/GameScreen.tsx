@@ -9,9 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { shuffleCards } from '../data/decks';
+import { MimeStripes } from '../components/MimeStripes';
+import { dealCards } from '../data/decks';
 import { colors, fonts, radii, spacing, typography } from '../theme';
-import type { AnswerStatus, Preferences, RoundAnswer, RoundConfig, RoundResult } from '../types';
+import type { AnswerStatus, Preferences, RoundAnswer, RoundConfig, RoundResult, SeenCards } from '../types';
 
 type GameMode = 'calibrating' | 'countdown' | 'playing';
 
@@ -19,6 +20,9 @@ type GameMode = 'calibrating' | 'countdown' | 'playing';
 // the phone has to come back before the next gesture is accepted.
 const TILT_TRIGGER = 0.52;
 const TILT_REARM = 0.2;
+
+const TIME_TRACK_HEIGHT = 8;
+const MIME_EDGE_WIDTH = 24;
 
 /**
  * Lays a card's term out in at most two lines, breaking only between words and
@@ -52,15 +56,17 @@ function angleDelta(angle: number, reference: number) {
 export function GameScreen({
   config,
   preferences,
+  seenCards,
   onFinish,
 }: {
   config: RoundConfig;
   preferences: Preferences;
-  onFinish: (result: RoundResult) => void;
+  seenCards: SeenCards;
+  onFinish: (result: RoundResult, shownCardIds: string[]) => void;
 }) {
   useKeepAwake();
   const insets = useSafeAreaInsets();
-  const cards = useMemo(() => shuffleCards(config.deck.cards), [config.deck.cards]);
+  const [cards] = useState(() => dealCards(config.deck.cards, seenCards));
   const [mode, setMode] = useState<GameMode>('calibrating');
   const [countdown, setCountdown] = useState(3);
   const [timeLeft, setTimeLeft] = useState(config.duration);
@@ -77,6 +83,7 @@ export function GameScreen({
   const neutralTiltRef = useRef(0);
   const motionArmedRef = useRef(true);
   const answersRef = useRef<RoundAnswer[]>([]);
+  const shownCardIdsRef = useRef(new Set<string>());
   const finishedRef = useRef(false);
   const feedbackRef = useRef<AnswerStatus | null>(null);
   const modeRef = useRef<GameMode>('calibrating');
@@ -89,6 +96,11 @@ export function GameScreen({
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  // Includes the card left on screen when time runs out: the group already saw it.
+  useEffect(() => {
+    if (mode === 'playing') shownCardIdsRef.current.add(currentCard.id);
+  }, [currentCard.id, mode]);
 
   useEffect(() => {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE_LEFT);
@@ -106,7 +118,7 @@ export function GameScreen({
       id: `${Date.now()}`,
       playedAt: new Date().toISOString(),
       answers: answersRef.current,
-    });
+    }, [...shownCardIdsRef.current]);
   }, [config, onFinish]);
 
   useEffect(() => {
@@ -217,6 +229,15 @@ export function GameScreen({
   };
 
   const onDeck = config.deck.onColor;
+  const { silent } = config.deck;
+  const paddingLeft = Math.max(insets.left, silent ? MIME_EDGE_WIDTH : 0);
+  const paddingRight = Math.max(insets.right, silent ? MIME_EDGE_WIDTH : 0);
+  const mimeEdges = silent ? (
+    <>
+      <MimeStripes count={15} style={[styles.mimeEdge, { left: 0 }]} />
+      <MimeStripes count={15} style={[styles.mimeEdge, { right: 0 }]} />
+    </>
+  ) : null;
 
   if (mode === 'calibrating') {
     return (
@@ -227,18 +248,19 @@ export function GameScreen({
             backgroundColor: config.deck.color,
             paddingTop: insets.top + spacing.lg,
             paddingBottom: insets.bottom + spacing.lg,
-            paddingLeft: insets.left + spacing.xxl,
-            paddingRight: insets.right + spacing.xxl,
+            paddingLeft: paddingLeft + spacing.xxl,
+            paddingRight: paddingRight + spacing.xxl,
           },
         ]}
       >
         <StatusBar hidden />
+        {mimeEdges}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Salir de la ronda"
           hitSlop={8}
           onPress={confirmExit}
-          style={[styles.closeButton, { top: insets.top + spacing.md, right: insets.right + spacing.lg }]}
+          style={[styles.closeButton, { top: insets.top + spacing.md, right: paddingRight + spacing.lg }]}
         >
           <Ionicons color={onDeck} name="close" size={30} />
         </Pressable>
@@ -266,15 +288,24 @@ export function GameScreen({
     return (
       <View style={[styles.countdownScreen, { backgroundColor: config.deck.color }]}>
         <StatusBar hidden />
+        {mimeEdges}
+        {/* The phone is already on the forehead: the group is who reads this. */}
+        {silent ? <Text style={[styles.countdownRule, { color: onDeck }]}>Nadie habla</Text> : null}
         <Text accessibilityLiveRegion="assertive" style={[styles.countdownNumber, { color: onDeck }]}>{countdown}</Text>
-        <Text style={[styles.countdownHint, { color: onDeck }]}>Quédate quieto: esta posición será el centro</Text>
+        <Text style={[styles.countdownHint, { color: onDeck }]}>
+          {silent ? 'Actúen la palabra, sin sonidos' : 'Quédate quieto: esta posición será el centro'}
+        </Text>
       </View>
     );
   }
 
   const isCorrect = feedback === 'correct';
-  const feedbackColor = isCorrect ? colors.correct : colors.pass;
-  const foreground = feedback ? colors.white : colors.ink;
+  // Mime rounds are played on ink, so passing flashes white instead to stay noticeable.
+  const restingColor = silent ? colors.ink : colors.paper;
+  const passColor = silent ? colors.paper : colors.pass;
+  const surface = feedback ? (isCorrect ? colors.correct : passColor) : restingColor;
+  const foreground = surface === colors.paper ? colors.ink : colors.white;
+  const timeColor = feedback || silent ? foreground : config.deck.color;
   const urgent = timeLeft <= 10;
   const remaining = `${Math.max(0, Math.min(1, timeLeft / config.duration)) * 100}%` as const;
 
@@ -282,20 +313,26 @@ export function GameScreen({
     <View
       style={[
         styles.game,
-        feedback ? { backgroundColor: feedbackColor } : null,
-        { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.md, paddingLeft: insets.left + spacing.lg, paddingRight: insets.right + spacing.lg },
+        {
+          backgroundColor: surface,
+          paddingTop: insets.top + spacing.md,
+          paddingBottom: insets.bottom + spacing.md,
+          paddingLeft: paddingLeft + spacing.lg,
+          paddingRight: paddingRight + spacing.lg,
+        },
       ]}
     >
       <StatusBar hidden />
-      <View pointerEvents="none" style={styles.timeTrack}>
-        <View style={[styles.timeFill, { width: remaining, backgroundColor: feedback ? 'rgba(255,255,255,0.45)' : config.deck.color }]} />
+      {feedback ? null : mimeEdges}
+      <View pointerEvents="none" style={[styles.timeTrack, silent && styles.timeTrackSilent]}>
+        <View style={[styles.timeFill, { width: remaining, backgroundColor: timeColor }, feedback && styles.timeFillFeedback]} />
       </View>
 
       <View style={styles.gameHeader}>
         <Text
           accessibilityLabel={`${timeLeft} segundos`}
           accessibilityLiveRegion={timeLeft <= 5 ? 'assertive' : 'none'}
-          style={[styles.timerText, { color: feedback ? colors.white : urgent ? colors.urgent : colors.ink }]}
+          style={[styles.timerText, { color: urgent && !feedback ? colors.urgent : foreground }]}
         >
           {timeLeft}
         </Text>
@@ -310,8 +347,8 @@ export function GameScreen({
       <View style={styles.wordArea}>
         {feedback ? (
           <View accessibilityLiveRegion="assertive" style={styles.feedbackContent}>
-            <Ionicons color={colors.white} name={isCorrect ? 'checkmark' : 'arrow-forward'} size={64} />
-            <Text style={styles.feedbackTitle}>{isCorrect ? '¡Correcto!' : 'Paso'}</Text>
+            <Ionicons color={foreground} name={isCorrect ? 'checkmark' : 'arrow-forward'} size={64} />
+            <Text style={[styles.feedbackTitle, { color: foreground }]}>{isCorrect ? '¡Correcto!' : 'Paso'}</Text>
           </View>
         ) : (
           <Text
@@ -319,7 +356,7 @@ export function GameScreen({
             adjustsFontSizeToFit
             minimumFontScale={0.25}
             numberOfLines={wordLines.length}
-            style={styles.word}
+            style={[styles.word, { color: foreground }]}
           >
             {wordLines.join('\n')}
           </Text>
@@ -332,11 +369,18 @@ export function GameScreen({
           accessibilityLabel="Pasar tarjeta"
           disabled={Boolean(feedback)}
           onPress={() => recordAnswer('passed')}
-          style={({ pressed }) => [styles.controlButton, styles.passButton, pressed && styles.passPressed]}
+          style={({ pressed }) => [styles.controlButton, styles.passButton, { borderColor: foreground }, pressed && (silent ? styles.pressed : styles.passPressed)]}
         >
-          <Text style={[styles.controlLabel, { color: colors.ink }]}>Pasar</Text>
+          <Text style={[styles.controlLabel, { color: foreground }]}>Pasar</Text>
         </Pressable>
-        <Text style={styles.neutralText}>Inclina o toca</Text>
+        {silent ? (
+          <View style={styles.silentHint}>
+            <Ionicons color={foreground} name="volume-mute" size={24} />
+            <Text style={[styles.controlLabel, { color: foreground }]}>Sin hablar</Text>
+          </View>
+        ) : (
+          <Text style={styles.neutralText}>Inclina o toca</Text>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Marcar como correcta"
@@ -362,25 +406,30 @@ const styles = StyleSheet.create({
   calibrateLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22 },
   pressed: { opacity: 0.8 },
   countdownScreen: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  mimeEdge: { top: 0, bottom: 0, width: MIME_EDGE_WIDTH },
+  countdownRule: { ...typography.title },
   countdownNumber: { fontFamily: fonts.black, fontSize: 180, lineHeight: 190, letterSpacing: -6 },
   countdownHint: { ...typography.bodyStrong, opacity: 0.9 },
-  game: { flex: 1, backgroundColor: colors.paper },
-  timeTrack: { position: 'absolute', top: 0, left: 0, right: 0, height: 8, backgroundColor: 'rgba(20,26,51,0.08)' },
+  game: { flex: 1 },
+  timeTrack: { position: 'absolute', top: 0, left: 0, right: 0, height: TIME_TRACK_HEIGHT, backgroundColor: 'rgba(20,26,51,0.08)' },
+  timeTrackSilent: { backgroundColor: '#4A5170' },
   timeFill: { height: '100%' },
+  timeFillFeedback: { opacity: 0.45 },
   gameHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   timerText: { fontFamily: fonts.black, fontSize: 34, lineHeight: 38, letterSpacing: -1, minWidth: 56, fontVariant: ['tabular-nums'] },
   roundName: { ...typography.bodyStrong, flex: 1, textAlign: 'center' },
   gameClose: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   wordArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xxl },
-  word: { fontFamily: fonts.black, fontSize: 112, lineHeight: 118, color: colors.ink, textAlign: 'center', letterSpacing: -3.6 },
+  word: { fontFamily: fonts.black, fontSize: 112, lineHeight: 118, textAlign: 'center', letterSpacing: -3.6 },
   feedbackContent: { alignItems: 'center' },
-  feedbackTitle: { fontFamily: fonts.black, fontSize: 56, lineHeight: 62, color: colors.white, letterSpacing: -1.8, marginTop: spacing.xs },
+  feedbackTitle: { fontFamily: fonts.black, fontSize: 56, lineHeight: 62, letterSpacing: -1.8, marginTop: spacing.xs },
   controls: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   controlsHidden: { opacity: 0 },
   controlButton: { height: 58, minWidth: 160, paddingHorizontal: spacing.xl, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
-  passButton: { borderWidth: 2, borderColor: colors.ink },
+  passButton: { borderWidth: 2 },
   passPressed: { backgroundColor: colors.lineSoft },
   correctButton: { backgroundColor: colors.correct },
   controlLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22 },
+  silentHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   neutralText: { ...typography.label, color: colors.muted },
 });

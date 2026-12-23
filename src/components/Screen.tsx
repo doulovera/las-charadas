@@ -20,7 +20,7 @@ export function Page({
 
   return (
     <View style={styles.page}>
-      {scroll ? <ScrollView contentContainerStyle={styles.grow} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
+      {scroll ? <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.grow} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
       {bottom ? <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.sm }]}>{bottom}</View> : null}
     </View>
   );
