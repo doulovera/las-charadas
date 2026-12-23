@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CircleButton } from './Buttons';
-import { colors, spacing, typography } from '../theme';
+import { IconButton } from './Buttons';
+import { colors, fonts, spacing } from '../theme';
 
 export function Page({
   children,
@@ -12,16 +13,15 @@ export function Page({
 }: PropsWithChildren<{ scroll?: boolean; bottom?: ReactNode }>) {
   const insets = useSafeAreaInsets();
   const content = (
-    <View style={[styles.content, { paddingTop: insets.top + spacing.md, paddingBottom: bottom ? spacing.lg : insets.bottom + spacing.xl }]}>
+    <View style={[styles.content, { paddingTop: insets.top + spacing.sm, paddingBottom: bottom ? spacing.xl : insets.bottom + spacing.xl }]}>
       {children}
     </View>
   );
 
   return (
     <View style={styles.page}>
-      <View pointerEvents="none" style={styles.sun} />
       {scroll ? <ScrollView contentContainerStyle={styles.grow} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
-      {bottom ? <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>{bottom}</View> : null}
+      {bottom ? <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.sm }]}>{bottom}</View> : null}
     </View>
   );
 }
@@ -38,43 +38,32 @@ export function ScreenHeader({
   return (
     <View style={styles.header}>
       <View style={styles.headerSide}>
-        {onBack ? <CircleButton label="Volver" icon={<Text style={styles.headerIcon}>‹</Text>} onPress={onBack} /> : null}
+        {onBack ? <IconButton label="Volver" icon={<Ionicons color={colors.ink} name="chevron-back" size={26} />} onPress={onBack} /> : null}
       </View>
-      <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{title}</Text>
       <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
+  page: { flex: 1, backgroundColor: colors.table },
   grow: { flexGrow: 1 },
   content: { flexGrow: 1, paddingHorizontal: spacing.xl },
-  sun: {
-    position: 'absolute',
-    top: -150,
-    left: -120,
-    width: 330,
-    height: 330,
-    borderRadius: 180,
-    backgroundColor: '#F7D694',
-    opacity: 0.42,
-  },
   bottom: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.table,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
+    gap: spacing.xs,
   },
   header: {
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginHorizontal: -spacing.md,
+    marginBottom: spacing.lg,
   },
-  headerSide: { width: 64, alignItems: 'flex-start' },
+  headerSide: { width: 60, alignItems: 'flex-start' },
   headerRight: { alignItems: 'flex-end' },
-  headerTitle: { ...typography.callout, color: colors.ink, textAlign: 'center', flex: 1 },
-  headerIcon: { color: colors.ink, fontSize: 36, lineHeight: 38, marginTop: -3 },
+  headerTitle: { fontFamily: fonts.extraBold, fontSize: 16, lineHeight: 21, color: colors.ink, textAlign: 'center', flex: 1 },
 });

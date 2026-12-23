@@ -1,6 +1,14 @@
+import {
+  Chivo_400Regular,
+  Chivo_500Medium,
+  Chivo_700Bold,
+  Chivo_800ExtraBold,
+  Chivo_900Black,
+  useFonts,
+} from '@expo-google-fonts/chivo';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { getDecks } from './src/data/decks';
@@ -43,6 +51,13 @@ function AppContent() {
   });
   const [history, setHistory] = useState<RoundResult[]>([]);
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [fontsLoaded, fontError] = useFonts({
+    Chivo_400Regular,
+    Chivo_500Medium,
+    Chivo_700Bold,
+    Chivo_800ExtraBold,
+    Chivo_900Black,
+  });
 
   useEffect(() => {
     void Promise.all([loadPreferences(), loadHistory()])
@@ -68,12 +83,10 @@ function AppContent() {
     void saveRound(result).then(setHistory);
   };
 
-  if (!hydrated) {
+  if (!hydrated || (!fontsLoaded && !fontError)) {
     return (
       <View style={styles.loading}>
         <StatusBar style="dark" />
-        <View style={styles.loadingMark}><Text style={styles.loadingEmoji}>🎭</Text></View>
-        <Text style={styles.loadingTitle}>Las Charadas</Text>
       </View>
     );
   }
@@ -94,7 +107,7 @@ function AppContent() {
     return <><StatusBar style="dark" /><SettingsScreen preferences={preferences} onBack={() => setScreen({ name: 'home' })} onChange={changePreferences} /></>;
   }
   if (screen.name === 'setup') {
-    return <><StatusBar style="dark" /><RoundSetupScreen deck={screen.deck} onBack={() => setScreen({ name: 'home' })} onContinue={(config) => setScreen({ name: 'tutorial', config })} /></>;
+    return <><StatusBar style="dark" /><RoundSetupScreen deck={screen.deck} onBack={() => setScreen({ name: 'home' })} onPlay={(config) => setScreen({ name: 'game', config })} onTutorial={(config) => setScreen({ name: 'tutorial', config })} /></>;
   }
   if (screen.name === 'tutorial') {
     return <><StatusBar style="dark" /><TutorialScreen config={screen.config} onBack={() => setScreen({ name: 'setup', deck: screen.config.deck })} onStart={() => setScreen({ name: 'game', config: screen.config })} /></>;
@@ -120,7 +133,6 @@ function AppContent() {
       <StatusBar style="dark" />
       <HomeScreen
         decks={decks}
-        lastRound={history[0]}
         onOpenSettings={() => setScreen({ name: 'settings' })}
         onSelectDeck={(deck) => setScreen({ name: 'setup', deck })}
         regionCode={preferences.region}
@@ -130,8 +142,5 @@ function AppContent() {
 }
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
-  loadingMark: { width: 72, height: 72, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
-  loadingEmoji: { fontSize: 37 },
-  loadingTitle: { fontSize: 22, fontWeight: '900', color: colors.ink, marginTop: 14, letterSpacing: -0.4 },
+  loading: { flex: 1, backgroundColor: colors.table },
 });

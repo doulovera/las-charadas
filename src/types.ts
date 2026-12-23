@@ -20,7 +20,8 @@ export type DeckDefinition = {
   description: string;
   emoji: string;
   color: string;
-  accent: string;
+  back: string;
+  onColor: string;
   concepts: Concept[];
 };
 

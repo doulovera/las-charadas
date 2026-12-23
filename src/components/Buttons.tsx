@@ -1,11 +1,11 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, fonts, radii, spacing } from '../theme';
 
 type ButtonProps = PropsWithChildren<{
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'dark' | 'ghost';
+  variant?: 'primary' | 'outline' | 'ghost';
   disabled?: boolean;
   icon?: ReactNode;
   accessibilityHint?: string;
@@ -28,19 +28,17 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         styles[variant],
-        pressed && !disabled && styles.pressed,
+        pressed && !disabled && (variant === 'primary' ? styles.pressedSolid : styles.pressedLight),
         disabled && styles.disabled,
       ]}
     >
       {icon ? <View style={styles.icon}>{icon}</View> : null}
-      <Text style={[styles.label, variant === 'secondary' || variant === 'ghost' ? styles.darkLabel : null]}>
-        {children}
-      </Text>
+      <Text style={[styles.label, variant === 'primary' ? styles.lightLabel : styles.darkLabel]}>{children}</Text>
     </Pressable>
   );
 }
 
-export function CircleButton({
+export function IconButton({
   label,
   icon,
   onPress,
@@ -55,7 +53,7 @@ export function CircleButton({
       accessibilityLabel={label}
       hitSlop={10}
       onPress={onPress}
-      style={({ pressed }) => [styles.circle, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.pressedLight]}
     >
       {icon}
     </Pressable>
@@ -70,26 +68,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'transparent',
   },
-  primary: { backgroundColor: colors.coral },
-  secondary: { backgroundColor: colors.card, borderColor: colors.line },
-  dark: { backgroundColor: colors.ink },
-  ghost: { backgroundColor: 'transparent' },
-  label: { ...typography.body, color: colors.white, fontWeight: '800' },
+  primary: { backgroundColor: colors.ink },
+  outline: { borderWidth: 2, borderColor: colors.ink },
+  ghost: {},
+  label: { fontFamily: fonts.extraBold, fontSize: 17, lineHeight: 22 },
+  lightLabel: { color: colors.white },
   darkLabel: { color: colors.ink },
   icon: { marginRight: spacing.sm },
-  pressed: { opacity: 0.76, transform: [{ scale: 0.985 }] },
-  disabled: { opacity: 0.45 },
-  circle: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.pill,
+  pressedSolid: { opacity: 0.82 },
+  pressedLight: { backgroundColor: colors.lineSoft },
+  disabled: { opacity: 0.4 },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
   },
 });

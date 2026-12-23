@@ -1,22 +1,37 @@
 import { Platform, TextStyle, ViewStyle } from 'react-native';
 
+// Chivo, by Omnibus-Type (Buenos Aires). One family for everything:
+// Black for anything that has to be read from across a room, Regular/Medium for the rest.
+export const fonts = {
+  black: 'Chivo_900Black',
+  extraBold: 'Chivo_800ExtraBold',
+  bold: 'Chivo_700Bold',
+  medium: 'Chivo_500Medium',
+  regular: 'Chivo_400Regular',
+};
+
 export const colors = {
-  ink: '#20201E',
-  muted: '#6A665F',
-  paper: '#F7F1E5',
-  card: '#FFFDF7',
-  line: '#DDD4C5',
-  coral: '#EF5B3F',
-  coralDark: '#B93824',
-  coralSoft: '#FDE4DD',
-  green: '#2F7D5B',
-  greenSoft: '#DDF1E7',
-  yellow: '#F1BD3D',
-  yellowSoft: '#FFF0BE',
-  red: '#C84832',
-  redSoft: '#F8DDD7',
+  // The table the cards sit on.
+  table: '#E6E9EE',
+  paper: '#FFFFFF',
+  ink: '#141A33',
+  muted: '#596079',
+  line: '#C9CFDA',
+  lineSoft: '#DCE0E7',
+  // Round outcomes.
+  correct: '#12916A',
+  correctSoft: '#D5EEE5',
+  pass: '#141A33',
+  urgent: '#E8452C',
   white: '#FFFFFF',
-  black: '#11110F',
+};
+
+// Deck faces. `back` is the darker card edge that shows under the stack.
+export const deckPalette = {
+  tomato: { color: '#E8452C', back: '#A3301C', onColor: '#FFFFFF' },
+  marigold: { color: '#F7B526', back: '#B98306', onColor: '#141A33' },
+  jade: { color: '#12916A', back: '#0B5E45', onColor: '#FFFFFF' },
+  cobalt: { color: '#3150D6', back: '#1D3392', onColor: '#FFFFFF' },
 };
 
 export const spacing = {
@@ -30,54 +45,60 @@ export const spacing = {
 };
 
 export const radii = {
-  sm: 10,
-  md: 16,
-  lg: 24,
+  sm: 8,
+  md: 12,
+  card: 16,
   pill: 999,
 };
 
-export const shadow: ViewStyle = Platform.select({
+// Printed-card shadow: a hard edge, no blur.
+export const hardShadow: ViewStyle = Platform.select({
   ios: {
     shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 0,
   },
-  default: {},
+  default: { elevation: 2 },
 });
 
 export const typography = {
   display: {
-    fontSize: 42,
-    lineHeight: 44,
-    fontWeight: '900',
+    fontFamily: fonts.black,
+    fontSize: 44,
+    lineHeight: 46,
     letterSpacing: -1.6,
   } satisfies TextStyle,
   title: {
-    fontSize: 30,
-    lineHeight: 34,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+    fontFamily: fonts.black,
+    fontSize: 32,
+    lineHeight: 35,
+    letterSpacing: -1,
   } satisfies TextStyle,
   heading: {
-    fontSize: 21,
-    lineHeight: 26,
-    fontWeight: '800',
-    letterSpacing: -0.25,
+    fontFamily: fonts.extraBold,
+    fontSize: 20,
+    lineHeight: 25,
+    letterSpacing: -0.3,
   } satisfies TextStyle,
   body: {
+    fontFamily: fonts.regular,
     fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '500',
+    lineHeight: 25,
   } satisfies TextStyle,
-  callout: {
-    fontSize: 15,
+  bodyStrong: {
+    fontFamily: fonts.bold,
+    fontSize: 17,
+    lineHeight: 23,
+  } satisfies TextStyle,
+  small: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
   } satisfies TextStyle,
-  caption: {
+  label: {
+    fontFamily: fonts.bold,
     fontSize: 13,
     lineHeight: 17,
-    fontWeight: '700',
   } satisfies TextStyle,
 };
