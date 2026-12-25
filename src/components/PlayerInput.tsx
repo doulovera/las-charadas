@@ -1,52 +1,72 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, fonts, radii, spacing, typography } from '../theme';
 
 export function PlayerInput({
   value,
+  action,
+  placeholder = 'Nombre',
+  autoFocus = false,
   onChange,
-  onAdd,
+  onSubmit,
 }: {
   value: string;
+  action: string;
+  placeholder?: string;
+  autoFocus?: boolean;
   onChange: (value: string) => void;
-  onAdd: () => void;
+  onSubmit: () => void;
 }) {
-  const canAdd = value.trim().length > 0;
+  const canSubmit = value.trim().length > 0;
   return (
     <View style={styles.wrap}>
       <TextInput
         accessibilityLabel="Nombre de la persona o equipo"
+        autoCapitalize="words"
         autoCorrect={false}
+        autoFocus={autoFocus}
+        maxFontSizeMultiplier={1.4}
         maxLength={24}
         onChangeText={onChange}
-        onSubmitEditing={onAdd}
-        placeholder="Agregar persona o equipo"
-        placeholderTextColor="#8A90A3"
+        onSubmitEditing={onSubmit}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
         returnKeyType="done"
         style={styles.input}
-        submitBehavior={canAdd ? 'submit' : 'blurAndSubmit'}
+        // The return key adds the name and keeps the keyboard up for the next one.
+        submitBehavior={canSubmit ? 'submit' : 'blurAndSubmit'}
         value={value}
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Agregar"
-        accessibilityState={{ disabled: !canAdd }}
-        disabled={!canAdd}
-        hitSlop={6}
-        onPress={onAdd}
-        style={({ pressed }) => [styles.add, !canAdd && styles.addDisabled, pressed && styles.pressed]}
+        accessibilityState={{ disabled: !canSubmit }}
+        disabled={!canSubmit}
+        onPress={onSubmit}
+        style={({ pressed }) => [styles.submit, !canSubmit && styles.submitDisabled, pressed && styles.pressed]}
       >
-        <Ionicons color={colors.white} name="add" size={24} />
+        <Text maxFontSizeMultiplier={1.4} style={styles.submitLabel}>{action}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingRight: spacing.sm, borderRadius: radii.md, backgroundColor: colors.paper },
-  input: { ...typography.body, flex: 1, minHeight: 56, paddingHorizontal: spacing.lg, color: colors.ink },
-  add: { width: 40, height: 40, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink },
-  addDisabled: { opacity: 0.25 },
+  wrap: { flexDirection: 'row', gap: spacing.sm },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.paper,
+    color: colors.ink,
+    fontFamily: fonts.bold,
+    fontSize: 19,
+  },
+  submit: { minHeight: 56, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.md, backgroundColor: colors.ink },
+  submitDisabled: { opacity: 0.45 },
+  submitLabel: { ...typography.bodyStrong, fontFamily: fonts.extraBold, color: colors.white },
   pressed: { opacity: 0.82 },
 });

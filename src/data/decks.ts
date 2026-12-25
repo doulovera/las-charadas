@@ -266,7 +266,6 @@ const DECKS: DeckDefinition[] = [
     id: 'mix',
     title: 'De todo un poco',
     description: 'Objetos, lugares y cosas que todos conocen.',
-    emoji: '🎲',
     ...deckPalette.tomato,
     concepts: [
       ...concepts(
@@ -288,7 +287,6 @@ const DECKS: DeckDefinition[] = [
     id: 'food',
     title: 'Con hambre',
     description: 'Comidas, antojos y palabras de tu región.',
-    emoji: '🍿',
     ...deckPalette.marigold,
     concepts: [
       ...regionalWords.filter((item) => ['popcorn', 'avocado', 'straw', 'beans', 'corn', 'peanuts', 'peach', 'cake', 'juice', 'banana', 'strawberry', 'hot-dog', 'pumpkin', 'green-beans', 'barbecue', 'lollipop', 'waiter'].includes(item.id)),
@@ -308,7 +306,6 @@ const DECKS: DeckDefinition[] = [
     id: 'actions',
     title: 'Puro movimiento',
     description: 'Actúen la palabra. Aquí nadie habla.',
-    emoji: '🤫',
     ...deckPalette.mime,
     silent: true,
     concepts: concepts(
@@ -333,7 +330,6 @@ const DECKS: DeckDefinition[] = [
     id: 'regional',
     title: 'Habla como tú',
     description: 'Palabras familiares y guiños de tu país.',
-    emoji: '🗣️',
     ...deckPalette.cobalt,
     concepts: [...regionalWords, ...regionReferences],
   },
@@ -360,6 +356,11 @@ export function regionExamples(region: RegionCode): string[] {
     const concept = regionalWords.find((item) => item.id === id)!;
     return resolveTerm(concept, region);
   });
+}
+
+/** The word on the first screen's options: the one everybody argues about. */
+export function popcornWord(region: RegionCode): string {
+  return resolveTerm(regionalWords.find((item) => item.id === 'popcorn')!, region);
 }
 
 export function shuffleCards<T>(cards: T[]): T[] {

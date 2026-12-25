@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { normalizeGames } from './game';
 import type { GamesState, Preferences, RoundResult, SeenCards } from '../types';
 
 const PREFERENCES_KEY = '@las-charadas/preferences/v1';
@@ -9,7 +10,10 @@ const GAMES_KEY = '@las-charadas/games/v1';
 
 export async function loadPreferences(): Promise<Preferences | null> {
   const raw = await AsyncStorage.getItem(PREFERENCES_KEY);
-  return raw ? (JSON.parse(raw) as Preferences) : null;
+  if (!raw) return null;
+  const stored = JSON.parse(raw) as Preferences;
+  // Whoever was already playing before the practice step existed doesn't need it.
+  return { ...stored, hasPracticed: stored.hasPracticed ?? stored.hasCompletedOnboarding };
 }
 
 export async function savePreferences(preferences: Preferences) {
@@ -39,7 +43,7 @@ export async function saveSeenCards(seenCards: SeenCards) {
 
 export async function loadGames(): Promise<GamesState | null> {
   const raw = await AsyncStorage.getItem(GAMES_KEY);
-  return raw ? (JSON.parse(raw) as GamesState) : null;
+  return raw ? normalizeGames(JSON.parse(raw)) : null;
 }
 
 export async function saveGames(games: GamesState) {

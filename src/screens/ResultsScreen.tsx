@@ -1,114 +1,135 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '../components/Buttons';
-import { CardStack, CornerIndex } from '../components/Cards';
+import { Button, LinkButton } from '../components/Buttons';
+import { NameCard } from '../components/NameCard';
 import { Page } from '../components/Screen';
-import { Standings } from '../components/Standings';
-import { findPlayer, getNextPlayer } from '../lib/game';
-import { colors, fonts, radii, spacing, typography } from '../theme';
+import { findPlayer, getTurn } from '../lib/game';
+import { claimTitle } from '../lib/text';
+import { fonts, spacing, typography } from '../theme';
 import type { Game, RoundResult } from '../types';
-
-function verdict(correct: number) {
-  if (correct >= 8) return '¡Imparables!';
-  if (correct >= 4) return 'Buena ronda';
-  if (correct >= 1) return 'Algo es algo';
-  return 'La próxima sale';
-}
 
 export function ResultsScreen({
   result,
   game,
-  onPlayAgain,
+  onAddPlayer,
+  onClaim,
   onHome,
+  onMove,
+  onNext,
 }: {
   result: RoundResult;
   game: Game;
-  onPlayAgain: () => void;
+  onAddPlayer: (name: string) => void;
+  onClaim: (name: string) => void;
   onHome: () => void;
+  /** `isTypo`: the name that loses the points was made up on this screen. */
+  onMove: (name: string, isTypo: boolean) => void;
+  onNext: () => void;
 }) {
   const { deck } = result;
+  const color = deck.onColor;
+  const [openCard, setOpenCard] = useState<'owner' | 'next' | null>(null);
+  const [groupStartedHere, setGroupStartedHere] = useState(false);
+  const [namesFromHere, setNamesFromHere] = useState<string[]>([]);
+
   const correct = result.answers.filter((answer) => answer.status === 'correct').length;
-  const nextPlayer = getNextPlayer(game);
-  const passed = result.answers.length - correct;
+  const owner = game.rounds.find((round) => round.id === result.id)?.playerName;
+  const nextPlayer = getTurn(game);
+  const playerCount = game.players.length;
+
+  const saveName = (name: string) => {
+    if (!findPlayer(game, name)) setNamesFromHere((names) => [...names, name.trim()]);
+    if (!playerCount) setGroupStartedHere(true);
+    if (owner) onMove(name, namesFromHere.includes(owner));
+    else onClaim(name);
+    setOpenCard(null);
+    AccessibilityInfo.announceForAccessibility(`Guardado para ${findPlayer(game, name) ?? name.trim()}`);
+  };
+
+  const addNext = (name: string) => {
+    onAddPlayer(name);
+    setGroupStartedHere(true);
+    setOpenCard(null);
+  };
 
   return (
     <Page
+      color={deck.color}
       bottom={
         <>
-          <Button onPress={onPlayAgain}>{nextPlayer ? `Sigue: ${nextPlayer}` : 'Jugar otra ronda'}</Button>
-          <Button variant="ghost" onPress={onHome}>Volver a los mazos</Button>
+          <Button variant="light" onPress={onNext}>{nextPlayer ? `Sigue ${nextPlayer}` : 'Otra ronda'}</Button>
+          <Button color={color} variant="ghost" onPress={onHome}>Elegir otro mazo</Button>
         </>
       }
     >
-      <Text accessibilityRole="header" style={styles.title}>{verdict(correct)}</Text>
-      <Text style={styles.subtitle}>
-        {result.playerName || 'El grupo'} jugó {deck.title} durante {result.duration} segundos.
-      </Text>
+      <View accessible accessibilityRole="header" style={styles.score}>
+        <Text maxFontSizeMultiplier={1.4} style={[styles.title, { color }]}>{owner ? `${owner} sumó` : 'Adivinaron'}</Text>
+        <Text allowFontScaling={false} style={[styles.number, { color }]}>{correct}</Text>
+      </View>
 
-      <CardStack color={deck.color} backColor={deck.back} style={styles.scoreStack}>
-        <View
-          accessible
-          accessibilityLabel={`${correct} ${correct === 1 ? 'acierto' : 'aciertos'}, ${passed} ${passed === 1 ? 'pasada' : 'pasadas'}`}
-          style={styles.scoreFace}
-        >
-          <Text style={[styles.score, { color: deck.onColor }]}>{correct}</Text>
-          <Text style={[styles.scoreLabel, { color: deck.onColor }]}>
-            {correct === 1 ? 'acierto' : 'aciertos'}, {passed} {passed === 1 ? 'pasada' : 'pasadas'}
-          </Text>
-          <CornerIndex flipped value={correct} label="aciertos" color={deck.onColor} />
+      <View style={styles.words}>
+        {result.answers.map((answer, index) => {
+          const isCorrect = answer.status === 'correct';
+          return (
+            <View
+              key={`${answer.id}-${index}`}
+              accessible
+              accessibilityLabel={`${answer.term}: ${isCorrect ? 'acertada' : 'pasada'}`}
+              style={[styles.word, !isCorrect && styles.passed]}
+            >
+              <Ionicons color={color} name={isCorrect ? 'checkmark' : 'arrow-down'} size={22} />
+              <Text style={[styles.term, { color }]}>{answer.term}</Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {openCard === 'owner' ? (
+        <NameCard
+          action="Guardar"
+          players={game.players.filter((player) => player !== owner)}
+          title={claimTitle(correct)}
+          onCancel={() => setOpenCard(null)}
+          onName={saveName}
+        />
+      ) : openCard === 'next' ? (
+        <NameCard action="Agregar" title="¿Quién sigue?" onCancel={() => setOpenCard(null)} onName={addNext} />
+      ) : owner ? (
+        <View>
+          <View style={styles.line}>
+            <Ionicons accessible={false} color={color} name="checkmark" size={22} />
+            <Text style={[styles.lineText, { color }]}>Guardado para {owner}</Text>
+            <LinkButton accessibilityLabel={`Cambiar. Guardado para ${owner}`} color={color} onPress={() => setOpenCard('owner')}>Cambiar</LinkButton>
+          </View>
+          {playerCount === 1 || groupStartedHere ? (
+            <View style={styles.line}>
+              <Ionicons accessible={false} color={color} name="people-outline" size={22} />
+              <Text style={[styles.lineText, { color }]}>{playerCount === 1 ? `Juega ${game.players[0]}` : `Juegan ${playerCount}`}</Text>
+              <LinkButton color={color} onPress={() => setOpenCard('next')}>{playerCount === 1 ? 'Agregar a otro' : 'Agregar otro'}</LinkButton>
+            </View>
+          ) : null}
         </View>
-      </CardStack>
-
-      {game.rounds.length ? (
-        <>
-          <Text accessibilityRole="header" style={styles.reviewTitle}>Marcador</Text>
-          <Standings game={game} highlight={findPlayer(game, result.playerName)} />
-        </>
+      ) : correct ? (
+        <View style={styles.saveLine}>
+          <Ionicons accessible={false} color={color} name="bookmark-outline" size={20} />
+          <LinkButton color={color} onPress={() => setOpenCard('owner')}>Guardar con un nombre</LinkButton>
+        </View>
       ) : null}
-
-      <Text accessibilityRole="header" style={styles.reviewTitle}>Las tarjetas</Text>
-      {result.answers.length ? (
-        <View style={styles.reviewList}>
-          {result.answers.map((answer, index) => {
-            const isCorrect = answer.status === 'correct';
-            return (
-              <View
-                key={`${answer.id}-${index}`}
-                accessible
-                accessibilityLabel={`${answer.term}: ${isCorrect ? 'acertada' : 'pasada'}`}
-                style={[styles.answerRow, index > 0 && styles.answerDivider]}
-              >
-                <Text style={[styles.answerTerm, !isCorrect && styles.answerPassed]}>{answer.term}</Text>
-                {isCorrect ? (
-                  <Ionicons color={colors.correct} name="checkmark" size={22} />
-                ) : (
-                  <Text style={styles.passedTag}>pasada</Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      ) : (
-        <Text style={styles.empty}>No se jugó ninguna tarjeta en esta ronda.</Text>
-      )}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...typography.display, color: colors.ink, marginTop: spacing.xl },
-  subtitle: { ...typography.body, color: colors.ink, marginTop: spacing.sm },
-  scoreStack: { marginTop: spacing.xl },
-  scoreFace: { minHeight: 220, padding: spacing.lg, justifyContent: 'flex-end' },
-  score: { fontFamily: fonts.black, fontSize: 120, lineHeight: 122, letterSpacing: -5, fontVariant: ['tabular-nums'] },
-  scoreLabel: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, marginBottom: spacing.xs },
-  reviewTitle: { ...typography.heading, color: colors.ink, marginTop: spacing.xxl, marginBottom: spacing.md },
-  reviewList: { backgroundColor: colors.paper, borderRadius: radii.card, overflow: 'hidden' },
-  answerRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
-  answerDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  answerTerm: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.ink, flex: 1, marginRight: spacing.md },
-  answerPassed: { color: colors.muted, fontFamily: fonts.regular },
-  passedTag: { ...typography.label, color: colors.muted },
-  empty: { ...typography.body, color: colors.muted },
+  score: { marginTop: spacing.md },
+  title: { fontFamily: fonts.black, fontSize: 34, lineHeight: 39, letterSpacing: -1.2 },
+  number: { fontFamily: fonts.black, fontSize: 140, lineHeight: 146, letterSpacing: -6.3, paddingRight: 7, fontVariant: ['tabular-nums'] },
+  words: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '4%', rowGap: 10, marginBottom: spacing.xl },
+  word: { width: '47%', flexDirection: 'row', gap: spacing.sm },
+  passed: { opacity: 0.8 },
+  term: { ...typography.bodyStrong, flex: 1, fontSize: 18 },
+  line: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  lineText: { ...typography.bodyStrong, flex: 1 },
+  saveLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

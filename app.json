@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.doulovera.lascharadas",
       "requireFullScreen": true,
       "infoPlist": {
-        "NSMotionUsageDescription": "Las Charadas usa el movimiento del iPhone para marcar respuestas correctas o pasar tarjetas.",
+        "NSMotionUsageDescription": "Las Charadas usa el movimiento del teléfono para marcar respuestas correctas o pasar tarjetas.",
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationLandscapeLeft",

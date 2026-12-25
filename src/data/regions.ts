@@ -6,16 +6,15 @@ export const REGIONS: Array<{
   code: RegionCode;
   name: string;
   flag: string;
-  confirmation: string;
 }> = [
-  { code: 'PE', name: 'Perú', flag: '🇵🇪', confirmation: 'usar Perú' },
-  { code: 'MX', name: 'México', flag: '🇲🇽', confirmation: 'usar México' },
-  { code: 'AR', name: 'Argentina', flag: '🇦🇷', confirmation: 'usar Argentina' },
-  { code: 'CO', name: 'Colombia', flag: '🇨🇴', confirmation: 'usar Colombia' },
-  { code: 'CL', name: 'Chile', flag: '🇨🇱', confirmation: 'usar Chile' },
-  { code: 'VE', name: 'Venezuela', flag: '🇻🇪', confirmation: 'usar Venezuela' },
-  { code: 'ES', name: 'España', flag: '🇪🇸', confirmation: 'usar España' },
-  { code: 'GENERAL', name: 'Español general', flag: '🌎', confirmation: 'usar español general' },
+  { code: 'PE', name: 'Perú', flag: '🇵🇪' },
+  { code: 'MX', name: 'México', flag: '🇲🇽' },
+  { code: 'AR', name: 'Argentina', flag: '🇦🇷' },
+  { code: 'CO', name: 'Colombia', flag: '🇨🇴' },
+  { code: 'CL', name: 'Chile', flag: '🇨🇱' },
+  { code: 'VE', name: 'Venezuela', flag: '🇻🇪' },
+  { code: 'ES', name: 'España', flag: '🇪🇸' },
+  { code: 'GENERAL', name: 'Español general', flag: '🌎' },
 ];
 
 const SUPPORTED = new Set<RegionCode>(REGIONS.map((region) => region.code));
