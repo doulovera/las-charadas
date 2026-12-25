@@ -84,7 +84,7 @@ export function SettingsScreen({
       <View style={styles.about}>
         <Text style={styles.aboutTitle}>Las Charadas 1.0</Text>
         <Text style={styles.aboutText}>
-          Para jugar en persona. No necesita cuenta ni internet, y todo se guarda en este iPhone.
+          Para jugar en persona. No necesita cuenta ni internet, y todo se guarda en este teléfono.
         </Text>
       </View>
 

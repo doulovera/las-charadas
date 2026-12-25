@@ -34,8 +34,9 @@ const ANSWER_ACTIONS = [
   { name: 'passed', label: 'Paso' },
 ];
 
+// The no-break spaces keep the last words of a title together.
 const PRACTICE_COPY: Record<PracticeStep, { title: string; text: string }> = {
-  up: { title: 'Prueba: inclina el iPhone hacia arriba', text: 'Así avisas que adivinaste' },
+  up: { title: 'Prueba: inclina el teléfono hacia\u00a0arriba', text: 'Así avisas que adivinaste' },
   down: { title: 'Ahora inclínalo hacia abajo', text: 'Así pasas a la siguiente palabra' },
 };
 
@@ -295,7 +296,7 @@ export function GameScreen({
     const onDown = isPractice && practiceStep === 'down';
     const noMotion = motionAvailable ? null : (
       <Text maxFontSizeMultiplier={1.4} style={[styles.noMotion, isPractice && styles.centered, { color: onDeck }]}>
-        Este iPhone no detecta movimiento. Juega con los botones de la pantalla.
+        Este teléfono no detecta movimiento. Juega con los botones de la pantalla.
       </Text>
     );
     return (
@@ -328,7 +329,7 @@ export function GameScreen({
               <>
                 <View style={styles.startCopy}>
                   <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[styles.startTitle, { color: onDeck }]}>
-                    {playerName ? `${playerName}, ponte el iPhone en la frente` : 'Ponte el iPhone en la frente'}
+                    {playerName ? `${playerName}, ponte el teléfono en\u00a0la\u00a0frente` : 'Ponte el teléfono en\u00a0la\u00a0frente'}
                   </Text>
                   {noMotion}
                 </View>
