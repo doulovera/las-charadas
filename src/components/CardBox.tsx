@@ -3,14 +3,12 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 
 import { Button } from './Buttons';
 import { MimeStripes } from './MimeStripes';
-import { WheelFace } from './WheelFace';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { colors, fonts, spacing } from '../theme';
 import type { ResolvedDeck } from '../types';
 
-const STRIP = { min: 54, max: 64 };
+const STRIP = { min: 54, max: 96 };
 const OPEN_EXTRA = 170;
-const WHEEL_MIN_HEIGHT = 72;
 const OUTLINE = 3;
 const STRIPES_WIDTH = 26;
 const TILTS = ['-0.7deg', '0.6deg', '-0.5deg', '0.7deg'];
@@ -26,7 +24,6 @@ export function CardBox({
   bottomInset,
   onOpen,
   onPlay,
-  onWheel,
 }: {
   decks: ResolvedDeck[];
   openDeckId: string;
@@ -35,7 +32,6 @@ export function CardBox({
   bottomInset: number;
   onOpen: (deckId: string) => void;
   onPlay: (deckId: string) => void;
-  onWheel: () => void;
 }) {
   const reduceMotion = useReduceMotion();
   const [bodyHeights, setBodyHeights] = useState<Record<string, number>>({});
@@ -56,20 +52,24 @@ export function CardBox({
     ).start();
   }, [openIndex, reduceMotion, slides]);
 
-  const wheelHeight = WHEEL_MIN_HEIGHT + bottomInset;
   const bodyHeight = Math.max(0, ...Object.values(bodyHeights));
-  const stripFor = (extra: number) => (room - extra - wheelHeight) / decks.length;
-  const extra = stripFor(OPEN_EXTRA) >= STRIP.min ? Math.max(OPEN_EXTRA, bodyHeight) : bodyHeight || OPEN_EXTRA;
-  const strip = Math.round(Math.min(STRIP.max, Math.max(STRIP.min, stripFor(extra))));
-  const cardHeight = strip + extra + 40;
-  const wheelTop = decks.length * strip + extra;
+  const usable = room - bottomInset;
+  const stripFor = (extra: number) => (usable - extra) / decks.length;
+  const minExtra = stripFor(OPEN_EXTRA) >= STRIP.min ? Math.max(OPEN_EXTRA, bodyHeight) : bodyHeight || OPEN_EXTRA;
+  const strip = Math.floor(Math.min(STRIP.max, Math.max(STRIP.min, stripFor(minExtra))));
+  // The open card takes what the strips leave, so the cards always reach the bottom.
+  const extra = Math.max(minExtra, usable - decks.length * strip);
+  // Long enough for the last card to run off the screen when it is the open one.
+  const cardHeight = strip + extra + bottomInset + 40;
 
   return (
-    <View style={[styles.box, { minHeight: wheelTop + wheelHeight }]}>
+    <View style={[styles.box, { minHeight: decks.length * strip + extra + bottomInset }]}>
       {decks.map((deck, index) => {
         const isOpen = index === openIndex;
         const top = index * strip;
         const translateY = slides[index]!.interpolate({ inputRange: [0, 1], outputRange: [top, top + extra] });
+        // The home indicator's space would show the first line of the last card's text while it is closed.
+        const bodyOpacity = slides[index]!.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
         return (
           <Animated.View
             key={deck.id}
@@ -89,29 +89,21 @@ export function CardBox({
                 {deck.title}
               </Text>
             </Pressable>
-            <View
+            <Animated.View
               aria-hidden={!isOpen}
               onLayout={(event) => {
                 const { height } = event.nativeEvent.layout;
                 setBodyHeights((heights) => (heights[deck.id] === height ? heights : { ...heights, [deck.id]: height }));
               }}
               pointerEvents={isOpen ? 'auto' : 'none'}
-              style={[styles.body, deck.silent && styles.besideStripes]}
+              style={[styles.body, deck.silent && styles.besideStripes, { opacity: bodyOpacity }]}
             >
               <Text maxFontSizeMultiplier={1.6} style={[styles.description, { color: deck.onColor }]}>{deck.description}</Text>
               <Button accessibilityHint={`Abre una ronda de ${deck.title}`} variant="light" onPress={() => onPlay(deck.id)}>Jugar</Button>
-            </View>
+            </Animated.View>
           </Animated.View>
         );
       })}
-      <Pressable
-        accessibilityRole="button"
-        onPress={onWheel}
-        style={({ pressed }) => [styles.wheel, { top: wheelTop, paddingBottom: bottomInset }, pressed && styles.pressed]}
-      >
-        <WheelFace decks={decks} size={48} />
-        <Text maxFontSizeMultiplier={1.3} style={styles.wheelLabel}>Que elija la ruleta</Text>
-      </Pressable>
     </View>
   );
 }
@@ -134,21 +126,4 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.black, fontSize: 30, lineHeight: 36, letterSpacing: -1.35 },
   body: { gap: spacing.lg, paddingHorizontal: 20, paddingBottom: 20 },
   description: { minHeight: 52, maxWidth: 320, fontFamily: fonts.medium, fontSize: 19, lineHeight: 26 },
-  wheel: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: 20,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: OUTLINE,
-    borderColor: colors.table,
-    backgroundColor: colors.paper,
-  },
-  wheelLabel: { flex: 1, fontFamily: fonts.black, fontSize: 22, lineHeight: 27, letterSpacing: -0.6, color: colors.ink },
-  pressed: { backgroundColor: colors.lineSoft },
 });

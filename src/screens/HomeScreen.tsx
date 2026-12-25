@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/Buttons';
 import { CardBox } from '../components/CardBox';
 import { FitText } from '../components/FitText';
+import { WheelFace } from '../components/WheelFace';
 import { colors, fonts, radii, spacing, typography } from '../theme';
 import type { ResolvedDeck } from '../types';
 
@@ -73,15 +74,26 @@ export function HomeScreen({
             </Text>
           )}
         </View>
-        <Pressable
-          accessibilityLabel={playersLabel}
-          accessibilityRole="button"
-          onPress={onOpenPlayers}
-          style={({ pressed }) => [styles.pill, isShort && styles.pillShort, pressed && styles.pillPressed]}
-        >
-          <Ionicons color={colors.ink} name="people-outline" size={24} />
-          <Text maxFontSizeMultiplier={1.6} style={styles.pillLabel}>{playersLabel}</Text>
-        </Pressable>
+        <View style={[styles.pills, isShort && styles.pillsShort]}>
+          <Pressable
+            accessibilityLabel={playersLabel}
+            accessibilityRole="button"
+            onPress={onOpenPlayers}
+            style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+          >
+            <Ionicons color={colors.ink} name="people-outline" size={24} />
+            <Text maxFontSizeMultiplier={1.6} style={styles.pillLabel}>{playersLabel}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Que elija la ruleta"
+            accessibilityRole="button"
+            onPress={onOpenWheel}
+            style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+          >
+            <WheelFace decks={decks} size={24} />
+            <Text maxFontSizeMultiplier={1.6} style={styles.pillLabel}>Ruleta</Text>
+          </Pressable>
+        </View>
       </View>
 
       <CardBox
@@ -91,7 +103,6 @@ export function HomeScreen({
         room={viewport - boxTop}
         onOpen={onOpenDeck}
         onPlay={onPlay}
-        onWheel={onOpenWheel}
       />
     </ScrollView>
   );
@@ -111,21 +122,26 @@ const styles = StyleSheet.create({
   leadShort: { fontSize: 30, lineHeight: 33, letterSpacing: -1.2 },
   headline: { fontFamily: fonts.black, fontSize: 64, lineHeight: 66, letterSpacing: -2.9, color: colors.ink },
   headlineShort: { fontSize: 48, lineHeight: 50, letterSpacing: -2.1 },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+    paddingLeft: spacing.xl,
+    paddingRight: spacing.md,
+  },
+  pillsShort: { marginBottom: spacing.sm },
   pill: {
-    alignSelf: 'flex-start',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginLeft: spacing.xl,
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
     paddingLeft: spacing.md,
     paddingRight: spacing.lg,
     borderRadius: radii.md,
     backgroundColor: colors.paper,
   },
-  pillShort: { marginTop: 0, marginBottom: spacing.sm },
   pillPressed: { backgroundColor: colors.lineSoft },
   pillLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: colors.ink },
 });
