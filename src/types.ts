@@ -2,6 +2,8 @@ export type RegionCode = 'PE' | 'MX' | 'AR' | 'CO' | 'CL' | 'VE' | 'ES' | 'GENER
 
 export type Preferences = {
   hasCompletedOnboarding: boolean;
+  /** Tried the tilts (or skipped them) before the first round ever. */
+  hasPracticed: boolean;
   region: RegionCode;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
@@ -18,7 +20,6 @@ export type DeckDefinition = {
   id: string;
   title: string;
   description: string;
-  emoji: string;
   color: string;
   back: string;
   onColor: string;
@@ -42,14 +43,12 @@ export type RoundAnswer = ResolvedCard & {
   status: AnswerStatus;
 };
 
-export type RoundConfig = {
+export type RoundResult = {
+  id: string;
   deck: ResolvedDeck;
   duration: number;
+  /** Empty when nobody's name was on the round. */
   playerName: string;
-};
-
-export type RoundResult = RoundConfig & {
-  id: string;
   playedAt: string;
   answers: RoundAnswer[];
 };
@@ -63,14 +62,27 @@ export type GameRound = {
   points: number;
 };
 
+/** A round played without a name, waiting for someone to claim its points. */
+export type UnclaimedRound = {
+  id: string;
+  deckId: string;
+  points: number;
+};
+
 export type Game = {
   id: string;
   startedAt: string;
+  /** Last finished round or added player. A game left alone for hours closes by itself. */
+  lastActivityAt: string;
   players: string[];
   rounds: GameRound[];
+  unclaimed: UnclaimedRound[];
+  /** Turn given by hand, until that round ends. */
+  chosenPlayer?: string;
 };
 
 export type GamesState = {
   current: Game;
+  /** Newest first. */
   past: Game[];
 };
