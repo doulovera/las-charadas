@@ -5,7 +5,7 @@ Juego de charadas en español construido con Expo SDK 58. La primera versión es
 ## Qué incluye
 
 - Primera pantalla que pregunta «¿Cómo le dices a esto?» para elegir el país, con la región del iPhone ya marcada.
-- Práctica de los dos movimientos antes de la primera ronda, y desde Ajustes cuando se quiera.
+- Práctica de los dos movimientos la primera vez que se toca «Jugar» en un mazo, y desde Ajustes cuando se quiera.
 - Perú, México, Argentina, Colombia, Chile, Venezuela, España y español general.
 - Reparto sin repetición: primero salen las tarjetas que nadie ha visto y, cuando se acaban, las más antiguas.
 - Se puede jugar sin nombres y ponerlos después: al guardar una ronda con un nombre empieza el grupo.

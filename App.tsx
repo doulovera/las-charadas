@@ -31,7 +31,7 @@ import { ScoreboardScreen } from './src/screens/ScoreboardScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { WheelScreen } from './src/screens/WheelScreen';
 import { colors } from './src/theme';
-import type { Game, GamesState, Preferences, RegionCode, RoundResult, SeenCards } from './src/types';
+import type { Game, GamesState, Preferences, RoundResult, SeenCards } from './src/types';
 
 type Screen =
   | { name: 'home' }
@@ -192,17 +192,12 @@ function AppContent() {
   }
 
   if (!preferences.hasCompletedOnboarding) {
-    const completeOnboarding = (region: RegionCode) => changePreferences({ region, hasCompletedOnboarding: true });
     return (
       <>
         <StatusBar style="light" />
         <FirstLaunchScreen
           detectedRegion={preferences.region}
-          onPlay={(region) => {
-            completeOnboarding(region);
-            startRound(decks[0]!.id);
-          }}
-          onSeeDecks={completeOnboarding}
+          onDone={(region) => changePreferences({ region, hasCompletedOnboarding: true })}
         />
       </>
     );

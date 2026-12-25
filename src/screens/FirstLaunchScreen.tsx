@@ -13,12 +13,10 @@ const { cobalt, marigold } = deckPalette;
 
 export function FirstLaunchScreen({
   detectedRegion,
-  onPlay,
-  onSeeDecks,
+  onDone,
 }: {
   detectedRegion: RegionCode;
-  onPlay: (region: RegionCode) => void;
-  onSeeDecks: (region: RegionCode) => void;
+  onDone: (region: RegionCode) => void;
 }) {
   const [selected, setSelected] = useState(detectedRegion);
 
@@ -26,12 +24,9 @@ export function FirstLaunchScreen({
     <Page
       color={cobalt.color}
       bottom={
-        <>
-          <Button onPress={() => onPlay(selected)}>
-            {selected === 'GENERAL' ? 'Jugar en español general' : `Jugar con palabras de ${getRegion(selected).name}`}
-          </Button>
-          <Button color={cobalt.onColor} variant="ghost" onPress={() => onSeeDecks(selected)}>Ver los mazos</Button>
-        </>
+        <Button onPress={() => onDone(selected)}>
+          {selected === 'GENERAL' ? 'Usar español general' : `Usar palabras de ${getRegion(selected).name}`}
+        </Button>
       }
     >
       <Text maxFontSizeMultiplier={1.15} style={styles.wordmark}>Las Charadas</Text>
