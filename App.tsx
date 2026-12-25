@@ -39,6 +39,8 @@ type Screen =
   | { name: 'scoreboard' }
   | { name: 'wheel' }
   | { name: 'game'; practice: boolean }
+  /** The tilts on their own, opened from the settings. */
+  | { name: 'practice' }
   | { name: 'results'; result: RoundResult }
   | { name: 'final'; game: Game };
 
@@ -123,10 +125,11 @@ function AppContent() {
     setScreen(next);
   };
   const goHome = () => goTo({ name: 'home' });
+  const goToSettings = () => goTo({ name: 'settings' });
 
-  const startRound = (deckId: string, practice = !preferences.hasPracticed) => {
+  const startRound = (deckId: string) => {
     setOpenDeckId(deckId);
-    goTo({ name: 'game', practice });
+    goTo({ name: 'game', practice: !preferences.hasPracticed });
   };
 
   const finishRound = (result: RoundResult, shownCardIds: string[]) => {
@@ -203,7 +206,8 @@ function AppContent() {
     );
   }
 
-  if (screen.name === 'game') {
+  if (screen.name === 'game' || screen.name === 'practice') {
+    const isOnlyPractice = screen.name === 'practice';
     return (
       <GameScreen
         deck={openDeck}
@@ -211,10 +215,13 @@ function AppContent() {
         playerName={getTurn(games.current) ?? ''}
         preferences={preferences}
         seenCards={seenCards}
-        startsWithPractice={screen.practice}
-        onExit={goHome}
+        startsWithPractice={isOnlyPractice || screen.practice}
+        onExit={isOnlyPractice ? goToSettings : goHome}
         onFinish={finishRound}
-        onPracticed={() => changePreferences({ hasPracticed: true })}
+        onPracticed={() => {
+          changePreferences({ hasPracticed: true });
+          if (isOnlyPractice) goToSettings();
+        }}
         onStart={() => { roundInProgressRef.current = true; }}
       />
     );
@@ -268,7 +275,7 @@ function AppContent() {
           preferences={preferences}
           onBack={goHome}
           onChange={changePreferences}
-          onPractice={() => startRound(openDeck.id, true)}
+          onPractice={() => goTo({ name: 'practice' })}
         />
       </>
     );
@@ -313,7 +320,7 @@ function AppContent() {
           setPlayersOpen(true);
         }}
         onOpenScoreboard={() => goTo({ name: 'scoreboard' })}
-        onOpenSettings={() => goTo({ name: 'settings' })}
+        onOpenSettings={goToSettings}
         onOpenWheel={() => goTo({ name: 'wheel' })}
         onPlay={startRound}
       />
