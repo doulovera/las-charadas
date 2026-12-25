@@ -1,88 +1,131 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '../components/Buttons';
-import { DeckCard } from '../components/Cards';
-import { Page } from '../components/Screen';
-import { getRegion } from '../data/regions';
-import { describeLeader } from '../lib/game';
+import { CardBox } from '../components/CardBox';
+import { FitText } from '../components/FitText';
 import { colors, fonts, radii, spacing, typography } from '../theme';
-import type { Game, RegionCode, ResolvedDeck } from '../types';
+import type { ResolvedDeck } from '../types';
+
+const SHORT_SCREEN = 740;
 
 export function HomeScreen({
-  regionCode,
   decks,
-  game,
+  openDeckId,
+  playerName,
+  hasScoreboard,
+  onOpenDeck,
+  onOpenPlayers,
   onOpenScoreboard,
-  onSelectDeck,
   onOpenSettings,
+  onOpenWheel,
+  onPlay,
 }: {
-  regionCode: RegionCode;
   decks: ResolvedDeck[];
-  game: Game;
+  openDeckId: string;
+  /** Whose turn it is, once there are players. */
+  playerName?: string;
+  hasScoreboard: boolean;
+  onOpenDeck: (deckId: string) => void;
+  onOpenPlayers: () => void;
   onOpenScoreboard: () => void;
-  onSelectDeck: (deck: ResolvedDeck) => void;
   onOpenSettings: () => void;
+  onOpenWheel: () => void;
+  onPlay: (deckId: string) => void;
 }) {
-  const region = getRegion(regionCode);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const isShort = height < SHORT_SCREEN;
+  const playersLabel = playerName ? 'Cambiar jugador' : 'Jugar en grupo';
+  const [viewport, setViewport] = useState(height);
+  const [boxTop, setBoxTop] = useState(0);
 
   return (
-    <Page>
-      <View style={styles.topBar}>
-        <Text style={styles.wordmark}>Las Charadas</Text>
-        <IconButton label="Ajustes" icon={<Ionicons color={colors.ink} name="settings-outline" size={24} />} onPress={onOpenSettings} />
-      </View>
-
-      <Text accessibilityRole="header" style={styles.title}>Elige un mazo</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Palabras de ${region.name}. Cambiar país.`}
-        hitSlop={8}
-        onPress={onOpenSettings}
-        style={({ pressed }) => [styles.region, pressed && styles.pressed]}
-      >
-        <Text style={styles.regionText}>
-          {region.flag}  {regionCode === 'GENERAL' ? 'Español general' : `Palabras de ${region.name}`}
-        </Text>
-        <Text style={styles.regionAction}>Cambiar</Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Abre el marcador"
-        onPress={onOpenScoreboard}
-        style={({ pressed }) => [styles.scoreboard, pressed && styles.scoreboardPressed]}
-      >
-        <View style={styles.scoreboardCopy}>
-          <Text numberOfLines={1} style={styles.scoreboardTitle}>{game.rounds.length ? describeLeader(game) : 'Marcador'}</Text>
-          <Text numberOfLines={1} style={styles.scoreboardText}>
-            {game.players.length ? game.players.join(', ') : 'Agrega a los jugadores o equipos'}
-          </Text>
+    <ScrollView
+      alwaysBounceVertical={false}
+      contentContainerStyle={styles.content}
+      onLayout={(event) => setViewport(event.nativeEvent.layout.height)}
+      showsVerticalScrollIndicator={false}
+      style={styles.page}
+    >
+      <View onLayout={(event) => setBoxTop(event.nativeEvent.layout.height)} style={{ paddingTop: insets.top }}>
+        <View style={styles.topBar}>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.wordmark}>Las Charadas</Text>
+          {hasScoreboard ? (
+            <Pressable accessibilityRole="button" onPress={onOpenScoreboard} style={({ pressed }) => [styles.scoreboard, pressed && styles.pressed]}>
+              <Text maxFontSizeMultiplier={1.3} style={styles.scoreboardLabel}>Marcador</Text>
+            </Pressable>
+          ) : null}
+          <IconButton label="Ajustes" icon={<Ionicons color={colors.ink} name="settings-outline" size={24} />} onPress={onOpenSettings} />
         </View>
-        <Ionicons color={colors.muted} name="chevron-forward" size={20} />
-      </Pressable>
 
-      <View style={styles.deckList}>
-        {decks.map((deck) => (
-          <DeckCard key={deck.id} deck={deck} onPress={() => onSelectDeck(deck)} />
-        ))}
+        <View style={[styles.hero, isShort && styles.heroShort]}>
+          {playerName ? (
+            <View accessible accessibilityLabel={`¿Qué jugamos, ${playerName}?`} accessibilityRole="header">
+              <Text maxFontSizeMultiplier={1.1} style={[styles.lead, isShort && styles.leadShort]}>¿Qué jugamos,</Text>
+              <FitText color={colors.ink} max={isShort ? 68 : 98}>{`${playerName}?`}</FitText>
+            </View>
+          ) : (
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[styles.headline, isShort && styles.headlineShort]}>
+              {'¿Qué\njugamos?'}
+            </Text>
+          )}
+        </View>
+        <Pressable
+          accessibilityLabel={playersLabel}
+          accessibilityRole="button"
+          onPress={onOpenPlayers}
+          style={({ pressed }) => [styles.pill, isShort && styles.pillShort, pressed && styles.pillPressed]}
+        >
+          <Ionicons color={colors.ink} name="people-outline" size={24} />
+          <Text maxFontSizeMultiplier={1.6} style={styles.pillLabel}>{playersLabel}</Text>
+        </Pressable>
       </View>
-    </Page>
+
+      <CardBox
+        bottomInset={insets.bottom}
+        decks={decks}
+        openDeckId={openDeckId}
+        room={viewport - boxTop}
+        onOpen={onOpenDeck}
+        onPlay={onPlay}
+        onWheel={onOpenWheel}
+      />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -spacing.md, marginBottom: spacing.xl },
-  wordmark: { fontFamily: fonts.black, fontSize: 20, lineHeight: 24, letterSpacing: -0.4, color: colors.ink },
-  title: { ...typography.display, color: colors.ink },
-  region: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xl, paddingVertical: spacing.xs },
+  page: { flex: 1, backgroundColor: colors.table },
+  content: { flexGrow: 1 },
+  topBar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xl, paddingRight: spacing.md },
+  wordmark: { flex: 1, fontFamily: fonts.black, fontSize: 20, lineHeight: 24, letterSpacing: -0.4, color: colors.ink },
+  scoreboard: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  scoreboardLabel: { ...typography.bodyStrong, fontSize: 19, color: colors.ink },
   pressed: { opacity: 0.55 },
-  regionText: { ...typography.bodyStrong, color: colors.ink },
-  regionAction: { ...typography.bodyStrong, color: colors.muted, textDecorationLine: 'underline' },
-  scoreboard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, marginBottom: spacing.xl, borderRadius: radii.card, backgroundColor: colors.paper },
-  scoreboardPressed: { backgroundColor: colors.lineSoft },
-  scoreboardCopy: { flex: 1, marginRight: spacing.sm },
-  scoreboardTitle: { ...typography.bodyStrong, color: colors.ink },
-  scoreboardText: { ...typography.small, color: colors.muted },
-  deckList: { gap: spacing.xl },
+  hero: { minHeight: 150, justifyContent: 'center', paddingHorizontal: spacing.xl },
+  heroShort: { minHeight: 106 },
+  lead: { fontFamily: fonts.black, fontSize: 39, lineHeight: 43, letterSpacing: -1.6, color: colors.ink },
+  leadShort: { fontSize: 30, lineHeight: 33, letterSpacing: -1.2 },
+  headline: { fontFamily: fonts.black, fontSize: 64, lineHeight: 66, letterSpacing: -2.9, color: colors.ink },
+  headlineShort: { fontSize: 48, lineHeight: 50, letterSpacing: -2.1 },
+  pill: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginLeft: spacing.xl,
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
+    borderRadius: radii.md,
+    backgroundColor: colors.paper,
+  },
+  pillShort: { marginTop: 0, marginBottom: spacing.sm },
+  pillPressed: { backgroundColor: colors.lineSoft },
+  pillLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: colors.ink },
 });

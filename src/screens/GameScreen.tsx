@@ -6,73 +6,72 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { DeviceMotion } from 'expo-sensors';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LinkButton } from '../components/Buttons';
+import { GestureBand, ROUND_BAND_HEIGHT, START_BAND_HEIGHT } from '../components/GestureBand';
 import { MimeStripes } from '../components/MimeStripes';
 import { dealCards } from '../data/decks';
+import { splitLines } from '../lib/text';
+import { angleDelta, PRACTICE_START, TILT_REARM, TILT_TRIGGER, trackPractice, type PracticeStep } from '../lib/tilt';
 import { colors, fonts, radii, spacing, typography } from '../theme';
-import type { AnswerStatus, Preferences, RoundAnswer, RoundConfig, RoundResult, SeenCards } from '../types';
+import type { AnswerStatus, Preferences, ResolvedDeck, RoundAnswer, RoundResult, SeenCards } from '../types';
 
-type GameMode = 'calibrating' | 'countdown' | 'playing';
+type GameMode = 'practice' | 'ready' | 'countdown' | 'playing';
 
-// Tilt (radians) past the centre that counts as a gesture, and how close to the centre
-// the phone has to come back before the next gesture is accepted.
-const TILT_TRIGGER = 0.52;
-const TILT_REARM = 0.2;
-
+const DURATIONS = [30, 60, 90];
 const TIME_TRACK_HEIGHT = 8;
 const MIME_EDGE_WIDTH = 24;
+const WORD_SIZE = 112;
+const COUNTDOWN_SIZE = 180;
+/** Kept free on the right of the start screen for the close button. */
+const CLOSE_SPACE = 64;
 
-/**
- * Lays a card's term out in at most two lines, breaking only between words and
- * keeping the two lines as even as possible. With the line count fixed, iOS can't
- * split a long word across lines (e.g. "supermercad / o"): if a word doesn't fit,
- * the text shrinks instead.
- */
-function cardLines(term: string): string[] {
-  const words = term.trim().split(/\s+/);
-  if (words.length < 2) return [term.trim()];
-  let best: string[] = [term.trim()];
-  let bestWidth = Infinity;
-  for (let index = 1; index < words.length; index += 1) {
-    const first = words.slice(0, index).join(' ');
-    const second = words.slice(index).join(' ');
-    const width = Math.max(first.length, second.length);
-    if (width < bestWidth) {
-      bestWidth = width;
-      best = [first, second];
-    }
-  }
-  return best;
-}
-
-/** Shortest signed difference between two angles, in (-π, π]. */
-function angleDelta(angle: number, reference: number) {
-  const delta = angle - reference;
-  return Math.atan2(Math.sin(delta), Math.cos(delta));
-}
+const PRACTICE_COPY: Record<PracticeStep, { title: string; text: string }> = {
+  up: { title: 'Prueba: inclina el iPhone hacia arriba', text: 'Así avisas que adivinaste' },
+  down: { title: 'Ahora inclínalo hacia abajo', text: 'Así pasas a la siguiente palabra' },
+};
 
 export function GameScreen({
-  config,
+  deck,
+  playerName,
+  initialDuration,
+  startsWithPractice,
   preferences,
   seenCards,
+  onExit,
   onFinish,
+  onPracticed,
+  onStart,
 }: {
-  config: RoundConfig;
+  deck: ResolvedDeck;
+  /** Empty when nobody's name is on the round. */
+  playerName: string;
+  initialDuration: number;
+  startsWithPractice: boolean;
   preferences: Preferences;
   seenCards: SeenCards;
+  /** Left before the round started. */
+  onExit: () => void;
   onFinish: (result: RoundResult, shownCardIds: string[]) => void;
+  onPracticed: () => void;
+  onStart: () => void;
 }) {
   useKeepAwake();
   const insets = useSafeAreaInsets();
-  const [cards] = useState(() => dealCards(config.deck.cards, seenCards));
-  const [mode, setMode] = useState<GameMode>('calibrating');
+  const [cards] = useState(() => dealCards(deck.cards, seenCards));
+  const [mode, setMode] = useState<GameMode>(startsWithPractice ? 'practice' : 'ready');
+  const [practiceStep, setPracticeStep] = useState<PracticeStep>('up');
+  const [duration, setDuration] = useState(initialDuration);
   const [countdown, setCountdown] = useState(3);
-  const [timeLeft, setTimeLeft] = useState(config.duration);
+  const [timeLeft, setTimeLeft] = useState(initialDuration);
   const [cardIndex, setCardIndex] = useState(0);
   const [feedback, setFeedback] = useState<AnswerStatus | null>(null);
   const [motionAvailable, setMotionAvailable] = useState(true);
+  /** Height between the bands. */
+  const [middleHeight, setMiddleHeight] = useState(0);
+  const [wordAreaHeight, setWordAreaHeight] = useState(0);
 
   const correctPlayer = useAudioPlayer(require('../../assets/sounds/correct.wav'));
   const passPlayer = useAudioPlayer(require('../../assets/sounds/pass.wav'));
@@ -86,12 +85,15 @@ export function GameScreen({
   const shownCardIdsRef = useRef(new Set<string>());
   const finishedRef = useRef(false);
   const feedbackRef = useRef<AnswerStatus | null>(null);
-  const modeRef = useRef<GameMode>('calibrating');
+  const modeRef = useRef<GameMode>(mode);
+  const practiceStepRef = useRef<PracticeStep>('up');
+  const practiceTiltRef = useRef(PRACTICE_START);
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordAnswerRef = useRef<(status: AnswerStatus) => void>(() => undefined);
+  const completePracticeRef = useRef<(step: PracticeStep) => void>(() => undefined);
 
   const currentCard = cards[cardIndex % cards.length]!;
-  const wordLines = useMemo(() => cardLines(currentCard.term), [currentCard.term]);
+  const wordLines = useMemo(() => splitLines(currentCard.term), [currentCard.term]);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -114,12 +116,14 @@ export function GameScreen({
     if (finishedRef.current) return;
     finishedRef.current = true;
     onFinish({
-      ...config,
+      deck,
+      duration,
+      playerName,
       id: `${Date.now()}`,
       playedAt: new Date().toISOString(),
       answers: answersRef.current,
     }, [...shownCardIdsRef.current]);
-  }, [config, onFinish]);
+  }, [deck, duration, onFinish, playerName]);
 
   useEffect(() => {
     if (mode !== 'playing') return;
@@ -145,14 +149,14 @@ export function GameScreen({
         // not when the button was pressed with the phone still in hand.
         neutralTiltRef.current = latestTiltRef.current;
         motionArmedRef.current = true;
-        setTimeLeft(config.duration);
+        setTimeLeft(duration);
         setMode('playing');
       } else {
         setCountdown((value) => value - 1);
       }
     }, 850);
     return () => clearTimeout(timer);
-  }, [config.duration, countdown, mode, preferences.hapticsEnabled, preferences.soundEnabled, tickPlayer]);
+  }, [countdown, duration, mode, preferences.hapticsEnabled, preferences.soundEnabled, tickPlayer]);
 
   const recordAnswer = useCallback((status: AnswerStatus) => {
     if (modeRef.current !== 'playing' || feedbackRef.current || finishedRef.current) return;
@@ -178,13 +182,40 @@ export function GameScreen({
     }, 430);
   }, [correctPlayer, currentCard, passPlayer, preferences.hapticsEnabled, preferences.soundEnabled]);
 
+  const finishPractice = () => {
+    // Set here too, so a reading that arrives before the next render isn't taken for practice.
+    modeRef.current = 'ready';
+    setMode('ready');
+    onPracticed();
+  };
+
+  const completePractice = (step: PracticeStep) => {
+    if (modeRef.current !== 'practice' || practiceStepRef.current !== step) return;
+    if (preferences.soundEnabled) {
+      const player = step === 'up' ? correctPlayer : passPlayer;
+      void player.seekTo(0);
+      player.play();
+    }
+    if (preferences.hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (step === 'down') {
+      finishPractice();
+      return;
+    }
+    practiceStepRef.current = 'down';
+    setPracticeStep('down');
+    AccessibilityInfo.announceForAccessibility(`${PRACTICE_COPY.down.title}. ${PRACTICE_COPY.down.text}`);
+  };
+
   useEffect(() => {
     recordAnswerRef.current = recordAnswer;
-  }, [recordAnswer]);
+    completePracticeRef.current = completePractice;
+  });
 
   useEffect(() => {
     let subscription: ReturnType<typeof DeviceMotion.addListener> | undefined;
+    let hasLeft = false;
     void DeviceMotion.isAvailableAsync().then((available) => {
+      if (hasLeft) return;
       setMotionAvailable(available);
       if (!available) return;
       DeviceMotion.setUpdateInterval(80);
@@ -198,6 +229,16 @@ export function GameScreen({
         const gz = withGravity.z - (measurement.acceleration?.z ?? 0);
         const tilt = Math.atan2(gx, -gz);
         latestTiltRef.current = tilt;
+        if (modeRef.current === 'practice') {
+          // Upright, gravity runs along the phone and this tilt means nothing.
+          const gy = withGravity.y - (measurement.acceleration?.y ?? 0);
+          if (Math.abs(gy) > Math.hypot(gx, gz)) return;
+          const step = practiceStepRef.current;
+          const { state, done } = trackPractice(practiceTiltRef.current, step, tilt);
+          practiceTiltRef.current = state;
+          if (done) completePracticeRef.current(step);
+          return;
+        }
         if (modeRef.current !== 'playing') return;
         const delta = angleDelta(tilt, neutralTiltRef.current);
         if (!motionArmedRef.current) {
@@ -213,12 +254,16 @@ export function GameScreen({
         }
       });
     });
-    return () => subscription?.remove();
+    return () => {
+      hasLeft = true;
+      subscription?.remove();
+    };
   }, []);
 
   const startCountdown = () => {
     setCountdown(3);
     setMode('countdown');
+    onStart();
   };
 
   const confirmExit = () => {
@@ -228,8 +273,7 @@ export function GameScreen({
     ]);
   };
 
-  const onDeck = config.deck.onColor;
-  const { silent } = config.deck;
+  const { color: deckColor, onColor: onDeck, silent } = deck;
   const paddingLeft = Math.max(insets.left, silent ? MIME_EDGE_WIDTH : 0);
   const paddingRight = Math.max(insets.right, silent ? MIME_EDGE_WIDTH : 0);
   const mimeEdges = silent ? (
@@ -239,62 +283,121 @@ export function GameScreen({
     </>
   ) : null;
 
-  if (mode === 'calibrating') {
+  if (mode === 'practice' || mode === 'ready') {
+    const isPractice = mode === 'practice';
+    const onUp = isPractice && practiceStep === 'up';
+    const onDown = isPractice && practiceStep === 'down';
+    const noMotion = motionAvailable ? null : (
+      <Text maxFontSizeMultiplier={1.4} style={[styles.noMotion, isPractice && styles.centered, { color: onDeck }]}>
+        Este iPhone no detecta movimiento. Juega con los botones de la pantalla.
+      </Text>
+    );
     return (
-      <View
-        style={[
-          styles.readyScreen,
-          {
-            backgroundColor: config.deck.color,
-            paddingTop: insets.top + spacing.lg,
-            paddingBottom: insets.bottom + spacing.lg,
-            paddingLeft: paddingLeft + spacing.xxl,
-            paddingRight: paddingRight + spacing.xxl,
-          },
-        ]}
-      >
+      <View style={[styles.screen, { backgroundColor: deckColor }]}>
         <StatusBar hidden />
-        {mimeEdges}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Salir de la ronda"
-          hitSlop={8}
-          onPress={confirmExit}
-          style={[styles.closeButton, { top: insets.top + spacing.md, right: paddingRight + spacing.lg }]}
-        >
-          <Ionicons color={onDeck} name="close" size={30} />
-        </Pressable>
-        <View style={styles.readyCopy}>
-          <Text accessibilityRole="header" style={[styles.readyTitle, { color: onDeck }]}>Ponte el iPhone en la frente</Text>
-          <Text style={[styles.readyText, { color: onDeck }]}>
-            Toca Empezar y colócalo con la pantalla hacia el grupo. Al terminar la cuenta atrás, esa posición será el centro.
-          </Text>
-          {!motionAvailable ? (
-            <Text style={[styles.noMotion, { color: onDeck }]}>Este iPhone no detecta movimiento. Juega con los botones de la pantalla.</Text>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={startCountdown}
-            style={({ pressed }) => [styles.calibrateButton, { backgroundColor: onDeck }, pressed && styles.pressed]}
+        <GestureBand
+          done={onDown}
+          gesture="up"
+          height={START_BAND_HEIGHT}
+          silent={silent}
+          onPress={onUp ? () => completePractice('up') : undefined}
+        />
+        <View onLayout={(event) => setMiddleHeight(event.nativeEvent.layout.height)} style={styles.middle}>
+          {mimeEdges}
+          <ScrollView
+            alwaysBounceVertical={false}
+            contentContainerStyle={[styles.startContent, { paddingLeft: paddingLeft + spacing.lg, paddingRight: paddingRight + CLOSE_SPACE }]}
           >
-            <Text style={[styles.calibrateLabel, { color: config.deck.color }]}>Empezar</Text>
+            {isPractice ? (
+              // Centered on the screen, not on what the close button leaves.
+              <View style={[styles.practice, { marginLeft: CLOSE_SPACE - spacing.lg }]}>
+                <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[styles.startTitle, styles.centered, { color: onDeck }]}>
+                  {PRACTICE_COPY[practiceStep].title}
+                </Text>
+                <Text maxFontSizeMultiplier={1.4} style={[styles.practiceText, { color: onDeck }]}>{PRACTICE_COPY[practiceStep].text}</Text>
+                {noMotion}
+                <LinkButton accessibilityLabel="Saltar la práctica" color={onDeck} onPress={finishPractice}>Saltar</LinkButton>
+              </View>
+            ) : (
+              <>
+                <View style={styles.startCopy}>
+                  <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[styles.startTitle, { color: onDeck }]}>
+                    {playerName ? `${playerName}, ponte el iPhone en la frente` : 'Ponte el iPhone en la frente'}
+                  </Text>
+                  {noMotion}
+                </View>
+                <View style={styles.startControls}>
+                  <View accessibilityLabel="Duración" accessibilityRole="radiogroup" style={styles.durations}>
+                    {DURATIONS.map((value) => {
+                      const isSelected = value === duration;
+                      return (
+                        <Pressable
+                          key={value}
+                          accessibilityLabel={`${value} segundos`}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: isSelected }}
+                          onPress={() => setDuration(value)}
+                          style={({ pressed }) => [styles.duration, isSelected && { borderColor: onDeck }, pressed && styles.pressed]}
+                        >
+                          <Text maxFontSizeMultiplier={1.3} style={[styles.durationLabel, { color: onDeck }]}>{value} s</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={startCountdown}
+                    style={({ pressed }) => [styles.startButton, { backgroundColor: onDeck }, pressed && styles.pressed]}
+                  >
+                    <Text maxFontSizeMultiplier={1.4} style={[styles.startLabel, { color: onDeck === colors.white ? deck.back : colors.white }]}>Empezar</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </ScrollView>
+          <Pressable
+            accessibilityLabel="Salir de la ronda"
+            accessibilityRole="button"
+            onPress={onExit}
+            style={[styles.closeButton, { right: paddingRight + spacing.sm }]}
+          >
+            <Ionicons color={onDeck} name="close" size={30} />
           </Pressable>
         </View>
+        <GestureBand
+          dimmed={onUp}
+          gesture="down"
+          height={START_BAND_HEIGHT}
+          silent={silent}
+          onPress={onDown ? () => completePractice('down') : undefined}
+        />
       </View>
     );
   }
 
   if (mode === 'countdown') {
+    // Shrinks with the space between the bands, so the hints always fit around it.
+    const numberSize = Math.min(COUNTDOWN_SIZE, Math.max(80, middleHeight - (silent ? 84 : 44)));
     return (
-      <View style={[styles.countdownScreen, { backgroundColor: config.deck.color }]}>
+      <View style={[styles.screen, { backgroundColor: deckColor }]}>
         <StatusBar hidden />
-        {mimeEdges}
-        {/* The phone is already on the forehead: the group is who reads this. */}
-        {silent ? <Text style={[styles.countdownRule, { color: onDeck }]}>Nadie habla</Text> : null}
-        <Text accessibilityLiveRegion="assertive" style={[styles.countdownNumber, { color: onDeck }]}>{countdown}</Text>
-        <Text style={[styles.countdownHint, { color: onDeck }]}>
-          {silent ? 'Actúen la palabra, sin sonidos' : 'Quédate quieto: esta posición será el centro'}
-        </Text>
+        <GestureBand gesture="up" height={START_BAND_HEIGHT} silent={silent} />
+        <View onLayout={(event) => setMiddleHeight(event.nativeEvent.layout.height)} style={[styles.middle, styles.countdown]}>
+          {mimeEdges}
+          {/* The phone is already on the forehead: the group is who reads this. */}
+          {silent ? <Text maxFontSizeMultiplier={1.1} style={[styles.countdownRule, { color: onDeck }]}>Nadie habla</Text> : null}
+          <Text
+            accessibilityLiveRegion="assertive"
+            allowFontScaling={false}
+            style={[styles.countdownNumber, { color: onDeck, fontSize: numberSize, lineHeight: numberSize }]}
+          >
+            {countdown}
+          </Text>
+          <Text maxFontSizeMultiplier={1.1} style={[styles.countdownHint, { color: onDeck }]}>
+            {silent ? 'Actúen la palabra, sin sonidos' : 'Quédate quieto: esta posición será el centro'}
+          </Text>
+        </View>
+        <GestureBand gesture="down" height={START_BAND_HEIGHT} silent={silent} />
       </View>
     );
   }
@@ -305,131 +408,120 @@ export function GameScreen({
   const passColor = silent ? colors.paper : colors.pass;
   const surface = feedback ? (isCorrect ? colors.correct : passColor) : restingColor;
   const foreground = surface === colors.paper ? colors.ink : colors.white;
-  const timeColor = feedback || silent ? foreground : config.deck.color;
+  const timeColor = feedback || silent ? foreground : deckColor;
   const urgent = timeLeft <= 10;
-  const remaining = `${Math.max(0, Math.min(1, timeLeft / config.duration)) * 100}%` as const;
+  const remaining = `${Math.max(0, Math.min(1, timeLeft / duration)) * 100}%` as const;
+  const wordSize = wordAreaHeight ? Math.min(WORD_SIZE, Math.floor(wordAreaHeight / wordLines.length / 1.15)) : WORD_SIZE;
 
   return (
-    <View
-      style={[
-        styles.game,
-        {
-          backgroundColor: surface,
-          paddingTop: insets.top + spacing.md,
-          paddingBottom: insets.bottom + spacing.md,
-          paddingLeft: paddingLeft + spacing.lg,
-          paddingRight: paddingRight + spacing.lg,
-        },
-      ]}
-    >
+    <View style={[styles.screen, { backgroundColor: surface }]}>
       <StatusBar hidden />
-      {feedback ? null : mimeEdges}
-      <View pointerEvents="none" style={[styles.timeTrack, silent && styles.timeTrackSilent]}>
-        <View style={[styles.timeFill, { width: remaining, backgroundColor: timeColor }, feedback && styles.timeFillFeedback]} />
-      </View>
+      <GestureBand
+        gesture="up"
+        height={ROUND_BAND_HEIGHT}
+        silent={silent}
+        onPress={feedback ? undefined : () => recordAnswer('correct')}
+      />
+      <View style={[styles.middle, styles.round, { paddingLeft: paddingLeft + spacing.lg, paddingRight: paddingRight + spacing.sm }]}>
+        {feedback ? null : mimeEdges}
+        <View pointerEvents="none" style={[styles.timeTrack, silent && styles.timeTrackSilent]}>
+          <View style={[styles.timeFill, { width: remaining, backgroundColor: timeColor }, feedback && styles.timeFillFeedback]} />
+        </View>
 
-      <View style={styles.gameHeader}>
-        <Text
-          accessibilityLabel={`${timeLeft} segundos`}
-          accessibilityLiveRegion={timeLeft <= 5 ? 'assertive' : 'none'}
-          style={[styles.timerText, { color: urgent && !feedback ? colors.urgent : foreground }]}
-        >
-          {timeLeft}
-        </Text>
-        <Text numberOfLines={1} style={[styles.roundName, { color: foreground }]}>
-          {config.playerName ? `${config.playerName}, ${config.deck.title}` : config.deck.title}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Terminar ronda" hitSlop={10} onPress={confirmExit} style={styles.gameClose}>
-          <Ionicons color={foreground} name="close" size={28} />
-        </Pressable>
-      </View>
-
-      <View style={styles.wordArea}>
-        {feedback ? (
-          <View accessibilityLiveRegion="assertive" style={styles.feedbackContent}>
-            <Ionicons color={foreground} name={isCorrect ? 'checkmark' : 'arrow-forward'} size={64} />
-            <Text style={[styles.feedbackTitle, { color: foreground }]}>{isCorrect ? '¡Correcto!' : 'Paso'}</Text>
-          </View>
-        ) : (
+        <View style={styles.gameHeader}>
           <Text
-            accessibilityLabel={currentCard.term}
-            adjustsFontSizeToFit
-            minimumFontScale={0.25}
-            numberOfLines={wordLines.length}
-            style={[styles.word, { color: foreground }]}
+            accessibilityLabel={`${timeLeft} segundos`}
+            accessibilityLiveRegion={timeLeft <= 5 ? 'assertive' : 'none'}
+            maxFontSizeMultiplier={1.2}
+            style={[styles.timerText, { color: urgent && !feedback ? colors.urgent : foreground }]}
           >
-            {wordLines.join('\n')}
+            {timeLeft}
           </Text>
-        )}
-      </View>
-
-      <View style={[styles.controls, feedback && styles.controlsHidden]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Pasar tarjeta"
-          disabled={Boolean(feedback)}
-          onPress={() => recordAnswer('passed')}
-          style={({ pressed }) => [styles.controlButton, styles.passButton, { borderColor: foreground }, pressed && (silent ? styles.pressed : styles.passPressed)]}
-        >
-          <Text style={[styles.controlLabel, { color: foreground }]}>Pasar</Text>
-        </Pressable>
-        {silent ? (
-          <View style={styles.silentHint}>
-            <Ionicons color={foreground} name="volume-mute" size={24} />
-            <Text style={[styles.controlLabel, { color: foreground }]}>Sin hablar</Text>
+          <View style={styles.roundInfo}>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.roundName, { color: foreground }]}>
+              {playerName ? `${playerName}, ${deck.title}` : deck.title}
+            </Text>
+            {silent && !feedback ? (
+              <View style={styles.silentHint}>
+                <Ionicons accessible={false} color={foreground} name="volume-mute" size={22} />
+                <Text maxFontSizeMultiplier={1.3} style={[styles.roundName, { color: foreground }]}>Sin hablar</Text>
+              </View>
+            ) : null}
           </View>
-        ) : (
-          <Text style={styles.neutralText}>Inclina o toca</Text>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Marcar como correcta"
-          disabled={Boolean(feedback)}
-          onPress={() => recordAnswer('correct')}
-          style={({ pressed }) => [styles.controlButton, styles.correctButton, pressed && styles.pressed]}
-        >
-          <Text style={[styles.controlLabel, { color: colors.white }]}>Correcto</Text>
-        </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Terminar ronda" onPress={confirmExit} style={styles.gameClose}>
+            <Ionicons color={foreground} name="close" size={28} />
+          </Pressable>
+        </View>
+
+        <View onLayout={(event) => setWordAreaHeight(event.nativeEvent.layout.height)} style={styles.wordArea}>
+          {feedback ? (
+            <View accessibilityLiveRegion="assertive" style={styles.feedbackContent}>
+              <Ionicons accessible={false} color={foreground} name={isCorrect ? 'checkmark' : 'arrow-down'} size={64} />
+              <Text maxFontSizeMultiplier={1.2} style={[styles.feedbackTitle, { color: foreground }]}>{isCorrect ? '¡Correcto!' : 'Paso'}</Text>
+            </View>
+          ) : (
+            <Text
+              accessibilityLabel={currentCard.term}
+              adjustsFontSizeToFit
+              allowFontScaling={false}
+              minimumFontScale={0.25}
+              numberOfLines={wordLines.length}
+              style={[
+                styles.word,
+                { color: foreground, fontSize: wordSize, lineHeight: Math.floor(wordSize * 1.05), letterSpacing: wordSize * -0.032 },
+              ]}
+            >
+              {wordLines.join('\n')}
+            </Text>
+          )}
+        </View>
       </View>
+      <GestureBand
+        gesture="down"
+        height={ROUND_BAND_HEIGHT}
+        silent={silent}
+        onPress={feedback ? undefined : () => recordAnswer('passed')}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  readyScreen: { flex: 1, justifyContent: 'center' },
-  closeButton: { position: 'absolute', width: 48, height: 48, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
-  readyCopy: { maxWidth: 560 },
-  readyTitle: { fontFamily: fonts.black, fontSize: 40, lineHeight: 43, letterSpacing: -1.3 },
-  readyText: { ...typography.body, marginTop: spacing.sm, opacity: 0.9 },
-  noMotion: { ...typography.bodyStrong, marginTop: spacing.md },
-  calibrateButton: { alignSelf: 'flex-start', minWidth: 220, height: 58, paddingHorizontal: spacing.xl, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xl },
-  calibrateLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22 },
-  pressed: { opacity: 0.8 },
-  countdownScreen: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  middle: { flex: 1 },
   mimeEdge: { top: 0, bottom: 0, width: MIME_EDGE_WIDTH },
+  closeButton: { position: 'absolute', top: spacing.sm, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.8 },
+  startContent: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xl, paddingVertical: spacing.sm },
+  startCopy: { flex: 1, maxWidth: 400 },
+  startTitle: { fontFamily: fonts.black, fontSize: 38, lineHeight: 41, letterSpacing: -1.5 },
+  centered: { textAlign: 'center' },
+  noMotion: { ...typography.bodyStrong, marginTop: spacing.sm },
+  practice: { flex: 1, alignItems: 'center' },
+  practiceText: { ...typography.heading, textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.xs },
+  startControls: { width: 290, gap: spacing.md },
+  durations: { flexDirection: 'row', gap: 6 },
+  duration: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 3, borderColor: 'transparent' },
+  durationLabel: { fontFamily: fonts.extraBold, fontSize: 19, lineHeight: 24 },
+  startButton: { minHeight: 72, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md },
+  startLabel: { fontFamily: fonts.black, fontSize: 26, lineHeight: 32, letterSpacing: -0.8 },
+  countdown: { alignItems: 'center', justifyContent: 'center' },
   countdownRule: { ...typography.title },
-  countdownNumber: { fontFamily: fonts.black, fontSize: 180, lineHeight: 190, letterSpacing: -6 },
+  countdownNumber: { fontFamily: fonts.black, letterSpacing: -6 },
   countdownHint: { ...typography.bodyStrong, opacity: 0.9 },
-  game: { flex: 1 },
+  round: { paddingTop: TIME_TRACK_HEIGHT },
   timeTrack: { position: 'absolute', top: 0, left: 0, right: 0, height: TIME_TRACK_HEIGHT, backgroundColor: 'rgba(20,26,51,0.08)' },
   timeTrackSilent: { backgroundColor: '#4A5170' },
   timeFill: { height: '100%' },
   timeFillFeedback: { opacity: 0.45 },
   gameHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   timerText: { fontFamily: fonts.black, fontSize: 34, lineHeight: 38, letterSpacing: -1, minWidth: 56, fontVariant: ['tabular-nums'] },
-  roundName: { ...typography.bodyStrong, flex: 1, textAlign: 'center' },
+  roundInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
+  roundName: { ...typography.bodyStrong, flexShrink: 1 },
   gameClose: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  wordArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xxl },
-  word: { fontFamily: fonts.black, fontSize: 112, lineHeight: 118, textAlign: 'center', letterSpacing: -3.6 },
+  wordArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
+  word: { fontFamily: fonts.black, textAlign: 'center' },
   feedbackContent: { alignItems: 'center' },
   feedbackTitle: { fontFamily: fonts.black, fontSize: 56, lineHeight: 62, letterSpacing: -1.8, marginTop: spacing.xs },
-  controls: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  controlsHidden: { opacity: 0 },
-  controlButton: { height: 58, minWidth: 160, paddingHorizontal: spacing.xl, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
-  passButton: { borderWidth: 2 },
-  passPressed: { backgroundColor: colors.lineSoft },
-  correctButton: { backgroundColor: colors.correct },
-  controlLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22 },
   silentHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  neutralText: { ...typography.label, color: colors.muted },
 });

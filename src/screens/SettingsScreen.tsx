@@ -13,10 +13,12 @@ export function SettingsScreen({
   preferences,
   onBack,
   onChange,
+  onPractice,
 }: {
   preferences: Preferences;
   onBack: () => void;
   onChange: (changes: Partial<Preferences>) => void;
+  onPractice: () => void;
 }) {
   const [pickerVisible, setPickerVisible] = useState(false);
   const region = getRegion(preferences.region);
@@ -68,6 +70,15 @@ export function SettingsScreen({
             value={preferences.hapticsEnabled}
           />
         </View>
+        <Pressable
+          accessibilityLabel="Practicar los movimientos"
+          accessibilityRole="button"
+          onPress={onPractice}
+          style={({ pressed }) => [styles.row, styles.rowDivider, pressed && styles.pressed]}
+        >
+          <Text style={styles.toggleLabel}>Practicar los movimientos</Text>
+          <Ionicons color={colors.muted} name="chevron-forward" size={20} />
+        </Pressable>
       </View>
 
       <View style={styles.about}>
