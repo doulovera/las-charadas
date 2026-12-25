@@ -28,6 +28,12 @@ const COUNTDOWN_SIZE = 180;
 /** Kept free on the right of the start screen for the close button. */
 const CLOSE_SPACE = 64;
 
+/** VoiceOver's way to answer when the bands aren't there to be tapped. */
+const ANSWER_ACTIONS = [
+  { name: 'correct', label: 'La adiviné' },
+  { name: 'passed', label: 'Paso' },
+];
+
 const PRACTICE_COPY: Record<PracticeStep, { title: string; text: string }> = {
   up: { title: 'Prueba: inclina el iPhone hacia arriba', text: 'Así avisas que adivinaste' },
   down: { title: 'Ahora inclínalo hacia abajo', text: 'Así pasas a la siguiente palabra' },
@@ -413,18 +419,38 @@ export function GameScreen({
   const remaining = `${Math.max(0, Math.min(1, timeLeft / duration)) * 100}%` as const;
   const wordSize = wordAreaHeight ? Math.min(WORD_SIZE, Math.floor(wordAreaHeight / wordLines.length / 1.15)) : WORD_SIZE;
 
+  // The tilts are known by now, so the bands only stay where they are the only way to answer.
+  const hasBands = !motionAvailable;
+  // The bands cover the safe areas above and below. Without them, the round has to.
+  const edges = hasBands ? { top: 0, bottom: 0, left: 0, right: 0 } : insets;
+
   return (
     <View style={[styles.screen, { backgroundColor: surface }]}>
       <StatusBar hidden />
-      <GestureBand
-        gesture="up"
-        height={ROUND_BAND_HEIGHT}
-        silent={silent}
-        onPress={feedback ? undefined : () => recordAnswer('correct')}
-      />
-      <View style={[styles.middle, styles.round, { paddingLeft: paddingLeft + spacing.lg, paddingRight: paddingRight + spacing.sm }]}>
+      {hasBands ? (
+        <GestureBand
+          gesture="up"
+          height={ROUND_BAND_HEIGHT}
+          silent={silent}
+          onPress={feedback ? undefined : () => recordAnswer('correct')}
+        />
+      ) : null}
+      <View
+        style={[
+          styles.middle,
+          {
+            paddingTop: edges.top + TIME_TRACK_HEIGHT,
+            paddingBottom: edges.bottom,
+            paddingLeft: paddingLeft + spacing.lg,
+            paddingRight: paddingRight + spacing.sm,
+          },
+        ]}
+      >
         {feedback ? null : mimeEdges}
-        <View pointerEvents="none" style={[styles.timeTrack, silent && styles.timeTrackSilent]}>
+        <View
+          pointerEvents="none"
+          style={[styles.timeTrack, { top: edges.top, left: edges.left, right: edges.right }, silent && styles.timeTrackSilent]}
+        >
           <View style={[styles.timeFill, { width: remaining, backgroundColor: timeColor }, feedback && styles.timeFillFeedback]} />
         </View>
 
@@ -453,7 +479,15 @@ export function GameScreen({
           </Pressable>
         </View>
 
-        <View onLayout={(event) => setWordAreaHeight(event.nativeEvent.layout.height)} style={styles.wordArea}>
+        {/* The actions go here because iOS ignores them on a Text. */}
+        <View
+          accessible
+          accessibilityActions={hasBands ? undefined : ANSWER_ACTIONS}
+          accessibilityLabel={feedback ? (isCorrect ? '¡Correcto!' : 'Paso') : currentCard.term}
+          onAccessibilityAction={(event) => recordAnswer(event.nativeEvent.actionName === 'correct' ? 'correct' : 'passed')}
+          onLayout={(event) => setWordAreaHeight(event.nativeEvent.layout.height)}
+          style={styles.wordArea}
+        >
           {feedback ? (
             <View accessibilityLiveRegion="assertive" style={styles.feedbackContent}>
               <Ionicons accessible={false} color={foreground} name={isCorrect ? 'checkmark' : 'arrow-down'} size={64} />
@@ -461,7 +495,6 @@ export function GameScreen({
             </View>
           ) : (
             <Text
-              accessibilityLabel={currentCard.term}
               adjustsFontSizeToFit
               allowFontScaling={false}
               minimumFontScale={0.25}
@@ -476,12 +509,14 @@ export function GameScreen({
           )}
         </View>
       </View>
-      <GestureBand
-        gesture="down"
-        height={ROUND_BAND_HEIGHT}
-        silent={silent}
-        onPress={feedback ? undefined : () => recordAnswer('passed')}
-      />
+      {hasBands ? (
+        <GestureBand
+          gesture="down"
+          height={ROUND_BAND_HEIGHT}
+          silent={silent}
+          onPress={feedback ? undefined : () => recordAnswer('passed')}
+        />
+      ) : null}
     </View>
   );
 }
@@ -509,8 +544,7 @@ const styles = StyleSheet.create({
   countdownRule: { ...typography.title },
   countdownNumber: { fontFamily: fonts.black, letterSpacing: -6 },
   countdownHint: { ...typography.bodyStrong, opacity: 0.9 },
-  round: { paddingTop: TIME_TRACK_HEIGHT },
-  timeTrack: { position: 'absolute', top: 0, left: 0, right: 0, height: TIME_TRACK_HEIGHT, backgroundColor: 'rgba(20,26,51,0.08)' },
+  timeTrack: { position: 'absolute', height: TIME_TRACK_HEIGHT, backgroundColor: 'rgba(20,26,51,0.08)' },
   timeTrackSilent: { backgroundColor: '#4A5170' },
   timeFill: { height: '100%' },
   timeFillFeedback: { opacity: 0.45 },
