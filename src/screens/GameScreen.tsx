@@ -10,7 +10,7 @@ import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LinkButton } from '../components/Buttons';
-import { GestureBand, ROUND_BAND_HEIGHT, START_BAND_HEIGHT } from '../components/GestureBand';
+import { GestureBand } from '../components/GestureBand';
 import { MimeStripes } from '../components/MimeStripes';
 import { dealCards } from '../data/decks';
 import { splitLines } from '../lib/text';
@@ -28,7 +28,7 @@ const COUNTDOWN_SIZE = 180;
 /** Kept free on the right of the start screen for the close button. */
 const CLOSE_SPACE = 64;
 
-/** VoiceOver's way to answer when the bands aren't there to be tapped. */
+/** VoiceOver actions on the current word. */
 const ANSWER_ACTIONS = [
   { name: 'correct', label: 'La adiviné' },
   { name: 'passed', label: 'Paso' },
@@ -296,7 +296,7 @@ export function GameScreen({
     const onDown = isPractice && practiceStep === 'down';
     const noMotion = motionAvailable ? null : (
       <Text maxFontSizeMultiplier={1.4} style={[styles.noMotion, isPractice && styles.centered, { color: onDeck }]}>
-        Este teléfono no detecta movimiento. Juega con los botones de la pantalla.
+        Sin sensor de movimiento. Durante la ronda, toca el borde izquierdo para pasar o el derecho si adivinaste.
       </Text>
     );
     return (
@@ -305,7 +305,6 @@ export function GameScreen({
         <GestureBand
           done={onDown}
           gesture="up"
-          height={START_BAND_HEIGHT}
           silent={silent}
           onPress={onUp ? () => completePractice('up') : undefined}
         />
@@ -374,7 +373,6 @@ export function GameScreen({
         <GestureBand
           dimmed={onUp}
           gesture="down"
-          height={START_BAND_HEIGHT}
           silent={silent}
           onPress={onDown ? () => completePractice('down') : undefined}
         />
@@ -388,7 +386,7 @@ export function GameScreen({
     return (
       <View style={[styles.screen, { backgroundColor: deckColor }]}>
         <StatusBar hidden />
-        <GestureBand gesture="up" height={START_BAND_HEIGHT} silent={silent} />
+        <GestureBand gesture="up" silent={silent} />
         <View onLayout={(event) => setMiddleHeight(event.nativeEvent.layout.height)} style={[styles.middle, styles.countdown]}>
           {mimeEdges}
           {/* The phone is already on the forehead: the group is who reads this. */}
@@ -404,7 +402,7 @@ export function GameScreen({
             {silent ? 'Actúen la palabra, sin sonidos' : 'Quédate quieto: esta posición será el centro'}
           </Text>
         </View>
-        <GestureBand gesture="down" height={START_BAND_HEIGHT} silent={silent} />
+        <GestureBand gesture="down" silent={silent} />
       </View>
     );
   }
@@ -420,28 +418,15 @@ export function GameScreen({
   const remaining = `${Math.max(0, Math.min(1, timeLeft / duration)) * 100}%` as const;
   const wordSize = wordAreaHeight ? Math.min(WORD_SIZE, Math.floor(wordAreaHeight / wordLines.length / 1.15)) : WORD_SIZE;
 
-  // The tilts are known by now, so the bands only stay where they are the only way to answer.
-  const hasBands = !motionAvailable;
-  // The bands cover the safe areas above and below. Without them, the round has to.
-  const edges = hasBands ? { top: 0, bottom: 0, left: 0, right: 0 } : insets;
-
   return (
     <View style={[styles.screen, { backgroundColor: surface }]}>
       <StatusBar hidden />
-      {hasBands ? (
-        <GestureBand
-          gesture="up"
-          height={ROUND_BAND_HEIGHT}
-          silent={silent}
-          onPress={feedback ? undefined : () => recordAnswer('correct')}
-        />
-      ) : null}
       <View
         style={[
           styles.middle,
           {
-            paddingTop: edges.top + TIME_TRACK_HEIGHT,
-            paddingBottom: edges.bottom,
+            paddingTop: insets.top + TIME_TRACK_HEIGHT,
+            paddingBottom: insets.bottom,
             paddingLeft: paddingLeft + spacing.lg,
             paddingRight: paddingRight + spacing.sm,
           },
@@ -450,13 +435,14 @@ export function GameScreen({
         {feedback ? null : mimeEdges}
         <View
           pointerEvents="none"
-          style={[styles.timeTrack, { top: edges.top, left: edges.left, right: edges.right }, silent && styles.timeTrackSilent]}
+          style={[styles.timeTrack, { top: insets.top, left: insets.left, right: insets.right }, silent && styles.timeTrackSilent]}
         >
           <View style={[styles.timeFill, { width: remaining, backgroundColor: timeColor }, feedback && styles.timeFillFeedback]} />
         </View>
 
-        <View style={styles.gameHeader}>
+        <View pointerEvents="box-none" style={styles.gameHeader}>
           <Text
+            pointerEvents="none"
             accessibilityLabel={`${timeLeft} segundos`}
             accessibilityLiveRegion={timeLeft <= 5 ? 'assertive' : 'none'}
             maxFontSizeMultiplier={1.2}
@@ -464,7 +450,7 @@ export function GameScreen({
           >
             {timeLeft}
           </Text>
-          <View style={styles.roundInfo}>
+          <View pointerEvents="none" style={styles.roundInfo}>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.roundName, { color: foreground }]}>
               {playerName ? `${playerName}, ${deck.title}` : deck.title}
             </Text>
@@ -483,7 +469,7 @@ export function GameScreen({
         {/* The actions go here because iOS ignores them on a Text. */}
         <View
           accessible
-          accessibilityActions={hasBands ? undefined : ANSWER_ACTIONS}
+          accessibilityActions={ANSWER_ACTIONS}
           accessibilityLabel={feedback ? (isCorrect ? '¡Correcto!' : 'Paso') : currentCard.term}
           onAccessibilityAction={(event) => recordAnswer(event.nativeEvent.actionName === 'correct' ? 'correct' : 'passed')}
           onLayout={(event) => setWordAreaHeight(event.nativeEvent.layout.height)}
@@ -509,15 +495,11 @@ export function GameScreen({
             </Text>
           )}
         </View>
+
+        {/* VoiceOver uses the word's actions. Only the close button sits above these zones. */}
+        <Pressable accessible={false} style={[styles.answerZone, { left: 0 }]} onPress={() => recordAnswer('passed')} />
+        <Pressable accessible={false} style={[styles.answerZone, { right: 0 }]} onPress={() => recordAnswer('correct')} />
       </View>
-      {hasBands ? (
-        <GestureBand
-          gesture="down"
-          height={ROUND_BAND_HEIGHT}
-          silent={silent}
-          onPress={feedback ? undefined : () => recordAnswer('passed')}
-        />
-      ) : null}
     </View>
   );
 }
@@ -549,7 +531,8 @@ const styles = StyleSheet.create({
   timeTrackSilent: { backgroundColor: '#4A5170' },
   timeFill: { height: '100%' },
   timeFillFeedback: { opacity: 0.45 },
-  gameHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  answerZone: { position: 'absolute', top: 0, bottom: 0, width: '25%' },
+  gameHeader: { zIndex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   timerText: { fontFamily: fonts.black, fontSize: 34, lineHeight: 38, letterSpacing: -1, minWidth: 56, fontVariant: ['tabular-nums'] },
   roundInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
   roundName: { ...typography.bodyStrong, flexShrink: 1 },

@@ -55,9 +55,10 @@ export function addPlayer(game: Game, name: string, now = Date.now()): Game {
   return { ...game, players: [...game.players, trimmed], lastActivityAt: new Date(now).toISOString() };
 }
 
-export function removePlayer(game: Game, name: string): Game {
+export function removePlayer(game: Game, name: string, now = Date.now()): Game {
   return {
     ...game,
+    lastActivityAt: new Date(now).toISOString(),
     players: game.players.filter((player) => player !== name),
     rounds: game.rounds.filter((round) => round.playerName !== name),
     chosenPlayer: game.chosenPlayer === name ? undefined : game.chosenPlayer,
@@ -65,7 +66,7 @@ export function removePlayer(game: Game, name: string): Game {
 }
 
 /** Undoes `removePlayer`, keeping whatever happened in the game since then. */
-export function restorePlayer(game: Game, before: Game, name: string): Game {
+export function restorePlayer(game: Game, before: Game, name: string, now = Date.now()): Game {
   // They may have been typed in again meanwhile: then only the points are missing.
   const current = findPlayer(game, name);
   const players = [...game.players];
@@ -73,14 +74,15 @@ export function restorePlayer(game: Game, before: Game, name: string): Game {
   const lost = before.rounds.filter((round) => round.playerName === name);
   return {
     ...game,
+    lastActivityAt: new Date(now).toISOString(),
     players,
     rounds: [...game.rounds, ...lost.map((round) => ({ ...round, playerName: current ?? name }))],
     chosenPlayer: game.chosenPlayer ?? (before.chosenPlayer === name ? name : undefined),
   };
 }
 
-export function choosePlayer(game: Game, name: string): Game {
-  return { ...game, chosenPlayer: name };
+export function choosePlayer(game: Game, name: string, now = Date.now()): Game {
+  return { ...game, chosenPlayer: name, lastActivityAt: new Date(now).toISOString() };
 }
 
 export function addRound(game: Game, result: RoundResult): Game {
@@ -106,6 +108,7 @@ export function claimRound(game: Game, roundId: string, name: string, now = Date
   const withPlayer = addPlayer(game, name, now);
   return {
     ...withPlayer,
+    lastActivityAt: new Date(now).toISOString(),
     rounds: [...withPlayer.rounds, { id: round.id, playerName: findPlayer(withPlayer, name)!, points: round.points }],
     unclaimed: withPlayer.unclaimed.filter((item) => item.id !== roundId),
   };
@@ -122,10 +125,11 @@ export function moveRound(game: Game, roundId: string, name: string, dropIfEmpty
   const to = findPlayer(withPlayer, name)!;
   const moved: Game = {
     ...withPlayer,
+    lastActivityAt: new Date(now).toISOString(),
     rounds: withPlayer.rounds.map((round) => (round.id === roundId ? { ...round, playerName: to } : round)),
   };
   const isEmpty = !moved.rounds.some((round) => round.playerName === from);
-  return dropIfEmpty && isEmpty ? removePlayer(moved, from) : moved;
+  return dropIfEmpty && isEmpty ? removePlayer(moved, from, now) : moved;
 }
 
 export function getStandings(game: Game): Standing[] {

@@ -17,7 +17,7 @@ Juego de charadas en español construido con Expo SDK 58. La primera versión es
 - Mazos de solo mímica (`silent: true` en `decks.ts`) con aspecto e instrucciones propias.
 - Rondas de 30, 60 o 90 segundos, que se eligen justo antes de empezar.
 - Juego horizontal con calibración y gestos para correcto/pasar.
-- Bandas arriba y abajo que recuerdan cada movimiento en la práctica, la preparación y la cuenta atrás. Durante la ronda solo aparecen si no hay sensores de movimiento, como botones para responder.
+- Bandas arriba y abajo que recuerdan cada movimiento en la práctica, la preparación y la cuenta atrás. Durante la ronda se puede tocar el cuarto izquierdo de la pantalla para pasar o el derecho para marcar un acierto.
 - Respuesta visual, sonora y háptica.
 - Resumen de resultados e historial local de las últimas 20 rondas.
 - Preferencias y contenido disponibles completamente offline.
