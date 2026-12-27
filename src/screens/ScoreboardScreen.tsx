@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '../components/Buttons';
-import { PlayerInput } from '../components/PlayerInput';
+import { Button, IconButton, LinkButton } from '../components/Buttons';
 import { Page, ScreenHeader } from '../components/Screen';
 import { Standings } from '../components/Standings';
 import { describeLeader, getStandings } from '../lib/game';
@@ -16,88 +15,75 @@ function formatDate(iso: string) {
 export function ScoreboardScreen({
   games,
   onBack,
-  onAddPlayer,
-  onRemovePlayer,
-  onNewGame,
+  onDelete,
+  onDeleteAll,
+  onEndGame,
+  onResume,
 }: {
   games: GamesState;
   onBack: () => void;
-  onAddPlayer: (name: string) => void;
-  onRemovePlayer: (name: string) => void;
-  onNewGame: (keepPlayers: boolean) => void;
+  onDelete: (gameId: string) => void;
+  onDeleteAll: () => void;
+  onEndGame: () => void;
+  onResume: () => void;
 }) {
-  const [draft, setDraft] = useState('');
   const { current, past } = games;
-
-  const addDraft = () => {
-    onAddPlayer(draft);
-    setDraft('');
-  };
-
-  const confirmRemove = (name: string) => {
-    if (!current.rounds.some((round) => round.playerName === name)) {
-      onRemovePlayer(name);
-      return;
-    }
-    Alert.alert(`¿Quitar a ${name}?`, 'También se borrarán sus puntos de esta partida.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Quitar', style: 'destructive', onPress: () => onRemovePlayer(name) },
-    ]);
-  };
-
-  const confirmNewGame = () => {
-    Alert.alert('¿Empezar otra partida?', 'El marcador actual se guardará en partidas anteriores.', [
-      { text: 'Con los mismos jugadores', onPress: () => onNewGame(true) },
-      { text: 'Con otros jugadores', onPress: () => onNewGame(false) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  };
+  const isPlaying = current.players.length > 0;
 
   return (
-    <Page bottom={current.rounds.length ? <Button onPress={confirmNewGame}>Nueva partida</Button> : undefined}>
+    <Page>
       <ScreenHeader title="Marcador" onBack={onBack} />
-      <Text accessibilityRole="header" style={styles.title}>
-        {current.rounds.length ? describeLeader(current) : '¿Quiénes juegan?'}
-      </Text>
-      <Text style={styles.subtitle}>
-        {current.rounds.length
-          ? 'Cada acierto suma un punto.'
-          : 'Agrega personas o equipos. Los puntos de cada ronda se suman aquí.'}
-      </Text>
-
-      {current.players.length ? (
-        <View style={styles.standings}><Standings game={current} onRemove={confirmRemove} /></View>
+      {isPlaying ? (
+        <View style={styles.current}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={styles.title}>{describeLeader(current)}</Text>
+          <Standings game={current} />
+          <Button onPress={onEndGame}>Terminar partida</Button>
+        </View>
       ) : null}
-      <PlayerInput value={draft} onChange={setDraft} onAdd={addDraft} />
 
       {past.length ? (
         <>
-          <Text accessibilityRole="header" style={styles.pastHeading}>Partidas anteriores</Text>
+          <View style={styles.pastHeader}>
+            <Text accessibilityRole="header" style={styles.pastTitle}>Partidas anteriores</Text>
+            <LinkButton onPress={onDeleteAll}>Borrar todas</LinkButton>
+          </View>
           <View style={styles.pastList}>
             {past.map((game, index) => (
               <View key={game.id} style={[styles.pastGame, index > 0 && styles.pastDivider]}>
-                <Text style={styles.pastWinner}>{describeLeader(game, true)}</Text>
-                <Text style={styles.pastText}>
-                  {getStandings(game).map((standing) => `${standing.name} ${standing.points}`).join(', ')}
-                </Text>
-                <Text style={styles.pastText}>{formatDate(game.startedAt)}</Text>
+                <View style={styles.pastCopy}>
+                  <Text style={styles.pastWinner}>{describeLeader(game, true)}</Text>
+                  <Text style={styles.pastText}>
+                    {getStandings(game).map((standing) => `${standing.name} ${standing.points}`).join(', ')}
+                  </Text>
+                  <Text style={styles.pastText}>{formatDate(game.startedAt)}</Text>
+                  {index === 0 && !isPlaying ? <LinkButton onPress={onResume}>Seguir esta partida</LinkButton> : null}
+                </View>
+                <IconButton
+                  icon={<Ionicons color={colors.ink} name="close" size={22} />}
+                  label={`Borrar la partida del ${formatDate(game.startedAt)}: ${describeLeader(game, true)}`}
+                  onPress={() => onDelete(game.id)}
+                />
               </View>
             ))}
           </View>
         </>
-      ) : null}
+      ) : isPlaying ? null : (
+        <Text style={styles.empty}>No queda ninguna partida guardada.</Text>
+      )}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...typography.title, color: colors.ink },
-  subtitle: { ...typography.body, color: colors.ink, marginTop: spacing.sm, marginBottom: spacing.xl },
-  standings: { marginBottom: spacing.sm },
-  pastHeading: { ...typography.heading, color: colors.ink, marginTop: spacing.xxl, marginBottom: spacing.md },
+  current: { gap: spacing.lg, marginBottom: spacing.xxl },
+  title: { ...typography.display, fontSize: 42, color: colors.ink },
+  pastHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, marginBottom: spacing.sm },
+  pastTitle: { ...typography.heading, color: colors.ink },
   pastList: { backgroundColor: colors.paper, borderRadius: radii.card, overflow: 'hidden' },
-  pastGame: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  pastDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  pastWinner: { ...typography.bodyStrong, color: colors.ink },
-  pastText: { ...typography.small, color: colors.muted },
+  pastGame: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: spacing.lg, paddingRight: spacing.xs, paddingVertical: spacing.md },
+  pastDivider: { borderTopWidth: 2, borderTopColor: colors.table },
+  pastCopy: { flex: 1 },
+  pastWinner: { ...typography.heading, color: colors.ink },
+  pastText: { fontFamily: typography.body.fontFamily, fontSize: 16, lineHeight: 23, color: colors.muted },
+  empty: { ...typography.body, fontSize: 19, color: colors.ink },
 });

@@ -1,4 +1,4 @@
-import { Platform, TextStyle, ViewStyle } from 'react-native';
+import type { TextStyle } from 'react-native';
 
 // Chivo, by Omnibus-Type (Buenos Aires). One family for everything:
 // Black for anything that has to be read from across a room, Regular/Medium for the rest.
@@ -20,7 +20,6 @@ export const colors = {
   lineSoft: '#DCE0E7',
   // Round outcomes.
   correct: '#12916A',
-  correctSoft: '#D5EEE5',
   pass: '#141A33',
   urgent: '#E8452C',
   white: '#FFFFFF',
@@ -51,17 +50,6 @@ export const radii = {
   card: 16,
   pill: 999,
 };
-
-// Printed-card shadow: a hard edge, no blur.
-export const hardShadow: ViewStyle = Platform.select({
-  ios: {
-    shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.16,
-    shadowRadius: 0,
-  },
-  default: { elevation: 2 },
-});
 
 export const typography = {
   display: {
@@ -96,10 +84,5 @@ export const typography = {
     fontFamily: fonts.medium,
     fontSize: 14,
     lineHeight: 20,
-  } satisfies TextStyle,
-  label: {
-    fontFamily: fonts.bold,
-    fontSize: 13,
-    lineHeight: 17,
   } satisfies TextStyle,
 };
